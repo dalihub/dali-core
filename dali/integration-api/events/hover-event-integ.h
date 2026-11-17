@@ -62,6 +62,11 @@ struct DALI_CORE_API HoverEvent : public MultiPointEvent
   HoverEvent(const HoverEvent& rhs);
 
   /**
+   * Copy assignment operator.
+   */
+  HoverEvent& operator=(const HoverEvent& rhs) = default;
+
+  /**
    * Virtual destructor
    */
   ~HoverEvent() override;

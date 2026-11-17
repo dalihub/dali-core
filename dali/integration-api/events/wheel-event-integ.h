@@ -79,6 +79,11 @@ struct DALI_CORE_API WheelEvent : public Event
   WheelEvent(const WheelEvent& rhs);
 
   /**
+   * Copy assignment operator.
+   */
+  WheelEvent& operator=(const WheelEvent& rhs) = default;
+
+  /**
    * Virtual destructor
    */
   ~WheelEvent() override;
