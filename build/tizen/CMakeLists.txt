@@ -157,6 +157,11 @@ IF( NOT BIN_DIR )
   SET( BIN_DIR ${PREFIX}/bin )
 ENDIF()
 
+SET(QUERY_INTERFACE_GENERATOR_NAME ${DALI_TOOL_PREFIX}query-interface-generator)
+GET_FILENAME_COMPONENT(TOOL_INSTALL_DIR "${BIN_DIR}" ABSOLUTE BASE_DIR "${PREFIX}")
+FILE(RELATIVE_PATH QUERY_INTERFACE_GENERATOR_RELATIVE_PATH "${PREFIX}/share/${name}"
+     "${TOOL_INSTALL_DIR}/${QUERY_INTERFACE_GENERATOR_NAME}")
+
 IF( ENABLE_PKG_CONFIGURE )
   # Configure the pkg-config file
   # Requires the following variables to be setup:
@@ -316,6 +321,21 @@ TARGET_INCLUDE_DIRECTORIES(${name}
     $<INSTALL_INTERFACE:${DALI_EXPORT_INCLUDE_DIR}>
 )
 
+INCLUDE(${ROOT_SRC_DIR}/cmake/DaliQueryInterfaces.cmake)
+DALI_GENERATE_QUERY_INTERFACES(
+  TARGET ${name}
+  SOURCE_ROOT ${ROOT_SRC_DIR}
+  HEADER_DIRS dali
+  INTERFACE_HEADERS ${CORE_QUERY_INTERFACE_HEADERS}
+  HEADER_LIST dali/query-interface-headers.list
+  INSTALL_INCLUDE_DIR ${INCLUDE_DIR}
+  INSTALL_MANIFEST_DIR share/${name})
+INSTALL(PROGRAMS ${ROOT_SRC_DIR}/scripts/dali-query-interface-generator.py
+        DESTINATION ${BIN_DIR} RENAME ${QUERY_INTERFACE_GENERATOR_NAME})
+CONFIGURE_FILE(${ROOT_SRC_DIR}/cmake/DaliQueryInterfaces.cmake
+               ${CMAKE_CURRENT_BINARY_DIR}/generated/DaliQueryInterfaces.cmake @ONLY)
+INSTALL(FILES ${CMAKE_CURRENT_BINARY_DIR}/generated/DaliQueryInterfaces.cmake DESTINATION share/${name})
+
 # pthread required due to gcc issue
 IF( WIN32 )
     SET( OPTIONAL_LIBS ${OPTIONAL_LIBS} dali-windows-dependencies::dali-windows-dependencies )
@@ -362,6 +382,8 @@ IF( INSTALL_CMAKE_MODULES )
     include(CMakeFindDependencyMacro)
     include(\${CMAKE_CURRENT_LIST_DIR}/${name}-targets.cmake)
     set(${name}_INVOKE_METHOD_GENERATOR \${CMAKE_CURRENT_LIST_DIR}/../../bin/${DALI_TOOL_PREFIX}invoke-method-generator)
+    set(${name}_QUERY_INTERFACE_CMAKE \${CMAKE_CURRENT_LIST_DIR}/DaliQueryInterfaces.cmake)
+    set(${name}_QUERY_INTERFACE_MANIFEST \${CMAKE_CURRENT_LIST_DIR}/query-interfaces.json)
   ")
   INSTALL( FILES ${CMAKE_CURRENT_BINARY_DIR}/${name}-config.cmake DESTINATION share/${name} )
 

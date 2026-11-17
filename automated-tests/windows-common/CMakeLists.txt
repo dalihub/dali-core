@@ -74,6 +74,17 @@ TARGET_COMPILE_OPTIONS(dali-core-test-objects PRIVATE
 )
 TARGET_LINK_LIBRARIES(dali-core-test-objects PRIVATE dali-windows-dependencies::dali-windows-dependencies)
 
+# The Windows UTC runners link a local copy of core, including its providers.
+INCLUDE("${ROOT_SRC_DIR}/cmake/DaliQueryInterfaces.cmake")
+SET(DALI_QUERY_INTERFACE_REQUIRED ON)
+DALI_GENERATE_QUERY_INTERFACES(
+  TARGET dali-core-test-objects
+  SOURCE_ROOT "${ROOT_SRC_DIR}"
+  HEADER_DIRS dali
+  INTERFACE_HEADERS ${CORE_QUERY_INTERFACE_HEADERS}
+  HEADER_LIST dali/query-interface-headers.list)
+GET_TARGET_PROPERTY(CORE_QUERY_MANIFEST dali-core-test-objects DALI_QUERY_INTERFACE_MANIFEST)
+
 SET(PUBLIC_TEST_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../src/dali")
 SET(INTERNAL_TEST_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../src/dali-internal")
 
@@ -172,13 +183,21 @@ FUNCTION(ADD_CORE_TEST_RUNNER TARGET ARRAY_NAME HEADER_NAME SUITE_LABEL)
     WIN32_LEAN_AND_MEAN
   )
   TARGET_COMPILE_OPTIONS(${TARGET} PRIVATE /vmg /utf-8 /W3 /wd4251 /wd4275 /WX)
-  TARGET_SOURCES(${TARGET} PRIVATE $<TARGET_OBJECTS:dali-core-test-objects>)
-  TARGET_LINK_LIBRARIES(${TARGET} PRIVATE dali-windows-dependencies::dali-windows-dependencies)
+  TARGET_LINK_LIBRARIES(${TARGET} PRIVATE
+    dali-core-test-objects
+    dali-windows-dependencies::dali-windows-dependencies)
   INSTALL(TARGETS ${TARGET} RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 ENDFUNCTION()
 
 ADD_CORE_TEST_RUNNER(tct-dali-core gDaliCoreTests dali-core-testcases.h public ${PUBLIC_ALL_SOURCES})
 ADD_CORE_TEST_RUNNER(tct-dali-internal-core gDaliInternalTests dali-internal-testcases.h internal ${INTERNAL_ALL_SOURCES})
+
+DALI_GENERATE_QUERY_INTERFACES(
+  TARGET tct-dali-core
+  SOURCE_ROOT "${PUBLIC_TEST_DIR}"
+  HEADER_LIST query-interface-headers.list
+  DEPENDENCY_MANIFESTS "${CORE_QUERY_MANIFEST}")
+ADD_DEPENDENCIES(tct-dali-core-query-interfaces dali-core-test-objects-query-interfaces)
 
 TARGET_COMPILE_DEFINITIONS(tct-dali-core PRIVATE ADDON_LIBS_PATH="${CMAKE_CURRENT_BINARY_DIR}")
 SET_TARGET_PROPERTIES(tct-dali-core PROPERTIES ENABLE_EXPORTS ON)

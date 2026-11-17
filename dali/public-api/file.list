@@ -287,3 +287,7 @@ SET( PUBLIC_API_HEADERS ${PUBLIC_API_HEADERS}
   ${public_api_core_signals_header_files}
   ${public_api_core_update_header_files}
 )
+
+# Scan only declarations that are part of the installed core SDK.
+SET( CORE_QUERY_INTERFACE_HEADERS ${PUBLIC_API_HEADERS} )
+LIST( FILTER CORE_QUERY_INTERFACE_HEADERS INCLUDE REGEX "/dali/public-api/interfaces/" )

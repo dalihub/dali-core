@@ -63,6 +63,37 @@ Next source these variables:
 You will have to source these variables every time you open up a new terminal (or you can add to .bashrc if you prefer).
 
 
+### QueryInterface generator tools
+
+Building a module with no interface declarations or implementation headers
+requires only Python 3 for QueryInterface. Building providers from source,
+including the core tests and sample, requires Python 3.9+ with matching
+Clang bindings and libclang 10+.
+
+On Ubuntu, `dali_env -c` tries to install the pinned tools in a private
+environment using the configured pip package index. If setup fails, it
+prints a warning and continues. The generated `setenv` selects the tools
+only after verification and preserves an explicit `DALI_QUERY_INTERFACE_PYTHON`.
+Core tests require a working scanner at CMake configure time.
+
+To retry or update an existing environment, source `setenv` and run these
+commands from the repository root.
+
+```sh
+sudo apt install python3-venv python3-pip
+bash build/scripts/setup-query-interface-tools.sh "$DESKTOP_PREFIX/libexec/query-interface-tools" &&
+export DALI_QUERY_INTERFACE_PYTHON="$DESKTOP_PREFIX/libexec/query-interface-tools/bin/python"
+```
+
+For older environments, add the export to `setenv` after successful setup.
+CMake never downloads these tools. System packages are also supported when
+the selected Python can import matching bindings. When the scanner is
+unavailable, the default build warns and omits provider registrations.
+Reconfigure and rebuild after installing the tools. Use
+`-DDALI_QUERY_INTERFACE_REQUIRED=ON` to make missing tools a build error.
+See [QueryInterface generation](cmake/README-query-interfaces.md) for header
+lists, environment diagnostics and downstream SDK usage.
+
 ### Building the Repository
 
 To build the repository enter the 'build/tizen' folder:

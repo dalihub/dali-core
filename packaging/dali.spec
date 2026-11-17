@@ -55,6 +55,18 @@ BuildRequires:  cmake
 BuildRequires:  pkgconfig
 BuildRequires:  awk
 BuildRequires:  python3
+# Tizen 10 and later provide the Clang bindings for Python 3.
+# Older build roots can opt in once the matching packages are available.
+%if 0%{?tizen_version_major} >= 10
+%bcond_without query_interface_scan
+%else
+%bcond_with query_interface_scan
+%endif
+%if %{with query_interface_scan}
+BuildRequires:  python3 >= 3.9
+BuildRequires:  python-clang >= 10
+BuildRequires:  clang-devel >= 10
+%endif
 
 %if 0%{?tizen_version_major} >= 3
 BuildRequires:  pkgconfig(libtzplatform-config)
@@ -185,6 +197,9 @@ cmake . \
 %if 0%{?enable_tizen_namespace}
       -DENABLE_TIZEN_NAMESPACE=ON \
 %endif
+%if %{with query_interface_scan}
+      -DDALI_QUERY_INTERFACE_REQUIRED=ON \
+%endif
       -DDALI_LEGACY_ALIASES=%{?with_dali2_aliases:ON}%{!?with_dali2_aliases:OFF} \
       -DCMAKE_INSTALL_PREFIX=%{_prefix} \
       -DCMAKE_INSTALL_LIBDIR=%{_libdir} \
@@ -264,12 +279,15 @@ end
 %files devel
 %defattr(-,root,root,-)
 %{_bindir}/dali3-invoke-method-generator
+%{_datadir}/dali3-core/query-interfaces.json
 %{_libdir}/pkgconfig/dali3-core.pc
 %{_includedir}/dali3/dali/public-api/*
 %{_includedir}/dali3/dali/doc/*
 
 %files integration-devel
 %defattr(-,root,root,-)
+%{_bindir}/dali3-query-interface-generator
+%{_datadir}/dali3-core/DaliQueryInterfaces.cmake
 %{_includedir}/dali3/dali/devel-api/*
 %{_includedir}/dali3/dali/integration-api/*
 %{_includedir}/dali3/dali/graphics-api/*

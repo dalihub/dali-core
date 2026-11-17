@@ -18,7 +18,7 @@
 // CLASS HEADER
 #include <dali/devel-api/signals/render-callback.h>
 
-namespace Dali
+namespace DALI_NAMESPACE
 {
 // Constructing the object is what needs the vtable, and this is the only place it is
 // done. That keeps the vtable inside the library, which is what a client linking against
@@ -37,4 +37,4 @@ RenderCallback::RenderCallback(Dali::CallbackBase* callback, ExecutionMode execu
 
 RenderCallback::~RenderCallback() = default;
 
-} // namespace Dali
+} // namespace DALI_NAMESPACE

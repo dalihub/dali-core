@@ -30,7 +30,7 @@ namespace DALI_NAMESPACE
 {
 namespace Internal
 {
-class CustomActor : public Actor
+class CustomActor final : public Actor
 {
 public:
   /**

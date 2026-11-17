@@ -84,6 +84,7 @@ SET(TC_SOURCES
         utc-Dali-PropertyTypes.cpp
         utc-Dali-PropertyValue.cpp
         utc-Dali-Quaternion.cpp
+        utc-Dali-QueryInterface.cpp
         utc-Dali-QueryInterfaceApi.cpp
         utc-Dali-Radian.cpp
         utc-Dali-Random.cpp
@@ -220,6 +221,18 @@ TARGET_LINK_LIBRARIES(${EXEC_NAME}
     ${${CAPI_LIB}_LIBRARIES}
     -lpthread -ldl --coverage -rdynamic
 )
+
+# Keep runtime UTCs independent of optional platform interfaces such as Playback.
+PKG_GET_VARIABLE(QUERY_INTERFACE_CMAKE dali3-core query_interface_cmake)
+PKG_GET_VARIABLE(CORE_QUERY_MANIFEST dali3-core query_interface_manifest)
+INCLUDE(${QUERY_INTERFACE_CMAKE})
+# The UTCs compile queries against their own generated contracts.
+SET(DALI_QUERY_INTERFACE_REQUIRED ON)
+DALI_GENERATE_QUERY_INTERFACES(
+  TARGET ${EXEC_NAME}
+  SOURCE_ROOT ${CMAKE_CURRENT_SOURCE_DIR}
+  HEADER_LIST query-interface-headers.list
+  DEPENDENCY_MANIFESTS ${CORE_QUERY_MANIFEST})
 
 # Path to installed precompiled addons
 

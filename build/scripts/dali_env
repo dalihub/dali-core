@@ -35,6 +35,8 @@ my @system_packages = (
     "cmake",
     "g++",
     "pkg-config",
+    "python3-venv",
+    "python3-pip",
     "libtool",
     "ccache",
     "libexif-dev",
@@ -161,6 +163,7 @@ else
 my $src_path         = "$root_path/src-packages";
 my $sbs_path         = "$root_path/target";
 my $install_path     = "$root_path/opt";
+my $query_tools      = "$install_path/libexec/query-interface-tools";
 
 my $opt_create=0;
 my $opt_force;
@@ -289,6 +292,9 @@ EOF
 # \$ CXXFLAGS="-g -O0" cmake -DCMAKE_INSTALL_PREFIX=\$DESKTOP_PREFIX
 
 ${vulkan_env}
+if [ -z "\${DALI_QUERY_INTERFACE_PYTHON:-}" ] && [ -f "$query_tools/.query-interface-ready" ] && [ -x "$query_tools/bin/python" ]; then
+  export DALI_QUERY_INTERFACE_PYTHON="$query_tools/bin/python"
+fi
 export DESKTOP_PREFIX=$install_path
 export PATH=$install_path/bin:\$PATH
 export LD_LIBRARY_PATH=$install_path/lib:\$LD_LIBRARY_PATH
@@ -869,6 +875,12 @@ if($opt_create)
     create_link();
 
     create_env();
+
+    if(system('bash', "$exec_path/setup-query-interface-tools.sh", $query_tools) != 0)
+    {
+        warn "Warning: QueryInterface tool setup failed. Continuing environment creation.\n" .
+             "Core tests require these tools. See 'QueryInterface generator tools' in dali-core/README.md to retry.\n";
+    }
 
     # do this after source directory structure created in create_env
     check_source_packages();

@@ -1,0 +1,3 @@
+# Implementation headers relative to SOURCE_ROOT, one per line.
+# List public-api/interfaces declarations in dali/public-api/file.list.
+# Add a header here once; UUIDs and interface mappings are generated.

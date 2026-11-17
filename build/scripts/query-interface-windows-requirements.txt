@@ -1,0 +1,2 @@
+# Match the native libclang version in setup-query-interface-tools.ps1.
+clang==20.1.2 --hash=sha256:f44b33bef07befdd091acd19f3f6bc89fdd8f688c2a24e000886ba4a83112718

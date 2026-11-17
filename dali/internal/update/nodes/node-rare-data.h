@@ -24,7 +24,7 @@
 #include <dali/internal/update/rendering/scene-graph-renderer.h>
 #include <dali/public-api/common/dali-vector.h>
 
-namespace Dali
+namespace DALI_NAMESPACE
 {
 namespace Internal
 {
@@ -76,6 +76,6 @@ struct NodeRareData
 
 } // namespace SceneGraph
 } // namespace Internal
-} // namespace Dali
+} // namespace DALI_NAMESPACE
 
 #endif // DALI_INTERNAL_SCENE_GRAPH_NODE_RARE_DATA_H
