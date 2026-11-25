@@ -92,11 +92,6 @@ struct DALI_CORE_API KeyEvent : public Event
   KeyEvent(const KeyEvent& rhs);
 
   /**
-   * Copy assignment operator.
-   */
-  KeyEvent& operator=(const KeyEvent& rhs) = default;
-
-  /**
    * Virtual destructor
    */
   ~KeyEvent() override;

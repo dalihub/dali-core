@@ -61,11 +61,6 @@ struct DALI_CORE_API TouchEvent : public MultiPointEvent
   TouchEvent(const TouchEvent& rhs);
 
   /**
-   * Copy assignment operator.
-   */
-  TouchEvent& operator=(const TouchEvent& rhs) = default;
-
-  /**
    * Virtual destructor
    */
   ~TouchEvent() override;
