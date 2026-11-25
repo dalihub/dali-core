@@ -585,6 +585,13 @@ public:
       COLOR_MULTIPLIER_ALPHA,
 
       /**
+       * @brief The alpha component of an actor's color.
+       * @deprecated Use COLOR_MULTIPLIER_ALPHA or OPACITY instead.
+       * @SINCE_1_0.0
+       */
+      COLOR_ALPHA = COLOR_MULTIPLIER_ALPHA,
+
+      /**
        * @brief The opacity of the actor.
        * @details Name "opacity", type Property::FLOAT.
        * @note This is the same underlying value as Property::COLOR_MULTIPLIER_ALPHA; setting one also changes the other.
