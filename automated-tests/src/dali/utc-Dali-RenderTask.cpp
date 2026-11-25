@@ -22,7 +22,6 @@
 #include <dali/devel-api/events/hit-test-algorithm.h>
 #include <dali/devel-api/threading/thread.h>
 #include <dali/integration-api/debug.h>
-#include <dali/integration-api/pixel-data-integ.h>
 #include <dali/public-api/dali-core.h>
 #include <mesh-builder.h>
 #include <stdlib.h>
@@ -69,12 +68,8 @@ void utc_dali_render_task_cleanup(void)
  * GetScreenToFrameBufferMappingActor  1+ve, 1-ve
  * SetViewportPosition                 1+ve
  * GetViewportPosition                 2+ve, 1-ve
- * GetCurrentViewportPosition          1+ve
  * SetViewportSize                     1+ve
  * GetViewportSize                     2+ve, 1-ve
- * GetCurrentViewportSize              1+ve
- * SetViewport                         2+ve, 1-ve
- * GetViewport                         2+ve, 1-ve
  * SetClearColor                       1+ve, 1-ve
  * GetClearColor                       1+ve, 1-ve
  * SetClearEnabled                     1+ve, 1-ve
@@ -2323,110 +2318,6 @@ int UtcDaliRenderTaskGetScreenToFrameBufferMappingActor02N(void)
   END_TEST;
 }
 
-int UtcDaliRenderTaskGetViewportP01(void)
-{
-  // TODO : This API is deprecated. Remove it when API remove patch.
-  TestApplication application;
-
-  tet_infoline("Testing RenderTask::GetViewport() on default task");
-
-  RenderTaskList taskList = application.GetScene().GetRenderTaskList();
-  RenderTask     task     = taskList.GetTask(0u);
-  BoundsInteger  viewport = task.GetViewport();
-
-  // By default the viewport should match the scene width/height
-  Vector2       sceneSize = application.GetScene().GetSize();
-  BoundsInteger expectedViewport(0, 0, static_cast<int>(sceneSize.width), static_cast<int>(sceneSize.height));
-  DALI_TEST_CHECK(viewport == expectedViewport);
-  END_TEST;
-}
-
-int UtcDaliRenderTaskGetViewportP02(void)
-{
-  // TODO : This API is deprecated. Remove it when API remove patch.
-  TestApplication application;
-
-  tet_infoline("Testing RenderTask::GetViewport() on new task");
-
-  RenderTaskList taskList = application.GetScene().GetRenderTaskList();
-  RenderTask     task     = taskList.CreateTask();
-  BoundsInteger  viewport = task.GetViewport();
-
-  // By default the viewport should match the scene width/height
-  Vector2       sceneSize = application.GetScene().GetSize();
-  BoundsInteger expectedViewport(0, 0, static_cast<int>(sceneSize.width), static_cast<int>(sceneSize.height));
-  DALI_TEST_CHECK(viewport == expectedViewport);
-  END_TEST;
-}
-
-int UtcDaliRenderTaskGetViewportN(void)
-{
-  // TODO : This API is deprecated. Remove it when API remove patch.
-  TestApplication application;
-
-  tet_infoline("Testing RenderTask::GetViewport() on empty handle");
-
-  RenderTask task;
-  try
-  {
-    BoundsInteger viewport = task.GetViewport();
-    (void)viewport;
-  }
-  catch(Dali::DaliException& e)
-  {
-    DALI_TEST_PRINT_ASSERT(e);
-    DALI_TEST_ASSERT(e, "RenderTask handle is empty", TEST_LOCATION);
-  }
-  END_TEST;
-}
-
-int UtcDaliRenderTaskSetViewportP(void)
-{
-  // TODO : This API is deprecated. Remove it when API remove patch.
-  TestApplication application;
-
-  tet_infoline("Testing RenderTask::SetViewport()");
-
-  RenderTaskList taskList = application.GetScene().GetRenderTaskList();
-
-  RenderTask    task      = taskList.GetTask(0u);
-  Vector2       sceneSize = application.GetScene().GetSize();
-  BoundsInteger newViewport(0, 0, static_cast<int>(sceneSize.width * 0.5f), static_cast<int>(sceneSize.height * 0.5f));
-  task.SetViewport(newViewport);
-
-  // Update (viewport is a property)
-  application.SendNotification();
-  application.Render();
-
-  DALI_TEST_CHECK(task.GetViewport() == newViewport);
-  END_TEST;
-}
-
-int UtcDaliRenderTaskSetViewportN(void)
-{
-  // TODO : This API is deprecated. Remove it when API remove patch.
-  TestApplication application;
-
-  tet_infoline("Testing RenderTask::SetViewport()");
-
-  RenderTaskList taskList = application.GetScene().GetRenderTaskList();
-
-  RenderTask task;
-  try
-  {
-    Vector2       sceneSize = application.GetScene().GetSize();
-    BoundsInteger newViewport(0, 0, static_cast<int>(sceneSize.width * 0.5f), static_cast<int>(sceneSize.height * 0.5f));
-    task.SetViewport(newViewport);
-  }
-  catch(Dali::DaliException& e)
-  {
-    DALI_TEST_PRINT_ASSERT(e);
-    DALI_TEST_ASSERT(e, "RenderTask handle is empty", TEST_LOCATION);
-  }
-
-  END_TEST;
-}
-
 int UtcDaliRenderTaskSetViewportPosition(void)
 {
   TestApplication application;
@@ -2437,8 +2328,8 @@ int UtcDaliRenderTaskSetViewportPosition(void)
 
   RenderTask task = taskList.GetTask(0u);
 
-  Vector2 viewportPosition = task.GetCurrentViewportPosition();
-  Vector2 viewportSize     = task.GetCurrentViewportSize();
+  Vector2 viewportPosition = task.GetCurrentProperty<Vector2>(RenderTask::Property::VIEWPORT_POSITION);
+  Vector2 viewportSize     = task.GetCurrentProperty<Vector2>(RenderTask::Property::VIEWPORT_SIZE);
 
   // By default the viewport should match the scene width/height
 
@@ -2454,7 +2345,7 @@ int UtcDaliRenderTaskSetViewportPosition(void)
   application.SendNotification();
   application.Render();
 
-  DALI_TEST_EQUALS(task.GetCurrentViewportPosition(), newPosition, Math::MACHINE_EPSILON_1, TEST_LOCATION);
+  DALI_TEST_EQUALS(task.GetCurrentProperty<Vector2>(RenderTask::Property::VIEWPORT_POSITION), newPosition, Math::MACHINE_EPSILON_1, TEST_LOCATION);
 
   // Set by Property test
   Vector2 newPosition2(32.0f, 32.0f);
@@ -2466,7 +2357,7 @@ int UtcDaliRenderTaskSetViewportPosition(void)
   application.SendNotification();
   application.Render();
 
-  DALI_TEST_EQUALS(task.GetCurrentViewportPosition(), newPosition2, Math::MACHINE_EPSILON_1, TEST_LOCATION);
+  DALI_TEST_EQUALS(task.GetCurrentProperty<Vector2>(RenderTask::Property::VIEWPORT_POSITION), newPosition2, Math::MACHINE_EPSILON_1, TEST_LOCATION);
   DALI_TEST_EQUALS(task.GetProperty<Vector2>(RenderTask::Property::VIEWPORT_POSITION), newPosition2, TEST_LOCATION);
   DALI_TEST_EQUALS(task.GetCurrentProperty<Vector2>(RenderTask::Property::VIEWPORT_POSITION), newPosition2, TEST_LOCATION);
 
@@ -2480,7 +2371,7 @@ int UtcDaliRenderTaskSetViewportPosition(void)
 
   // Perform 1000ms worth of updates at which point animation should have completed.
   Wait(application, 1000);
-  DALI_TEST_EQUALS(task.GetCurrentViewportPosition(), newPosition3, Math::MACHINE_EPSILON_1, TEST_LOCATION);
+  DALI_TEST_EQUALS(task.GetCurrentProperty<Vector2>(RenderTask::Property::VIEWPORT_POSITION), newPosition3, Math::MACHINE_EPSILON_1, TEST_LOCATION);
   DALI_TEST_EQUALS(task.GetCurrentProperty<Vector2>(RenderTask::Property::VIEWPORT_POSITION), newPosition3, Math::MACHINE_EPSILON_1, TEST_LOCATION);
   DALI_TEST_EQUALS(task.GetProperty<Vector2>(RenderTask::Property::VIEWPORT_POSITION), newPosition3, Math::MACHINE_EPSILON_1, TEST_LOCATION);
 
@@ -2496,7 +2387,7 @@ int UtcDaliRenderTaskSetViewportPosition(void)
 
   // Perform 1000ms worth of updates at which point animation should have completed.
   Wait(application, 1000);
-  DALI_TEST_EQUALS(task.GetCurrentViewportPosition(), newPosition4, Math::MACHINE_EPSILON_1, TEST_LOCATION);
+  DALI_TEST_EQUALS(task.GetCurrentProperty<Vector2>(RenderTask::Property::VIEWPORT_POSITION), newPosition4, Math::MACHINE_EPSILON_1, TEST_LOCATION);
   DALI_TEST_EQUALS(task.GetCurrentProperty<Vector2>(RenderTask::Property::VIEWPORT_POSITION), newPosition4, Math::MACHINE_EPSILON_1, TEST_LOCATION);
   DALI_TEST_EQUALS(task.GetProperty<Vector2>(RenderTask::Property::VIEWPORT_POSITION), newPosition4, Math::MACHINE_EPSILON_1, TEST_LOCATION);
 
@@ -2513,8 +2404,8 @@ int UtcDaliRenderTaskSetViewportSize(void)
 
   RenderTask task = taskList.GetTask(0u);
 
-  Vector2 viewportPosition = task.GetCurrentViewportPosition();
-  Vector2 viewportSize     = task.GetCurrentViewportSize();
+  Vector2 viewportPosition = task.GetCurrentProperty<Vector2>(RenderTask::Property::VIEWPORT_POSITION);
+  Vector2 viewportSize     = task.GetCurrentProperty<Vector2>(RenderTask::Property::VIEWPORT_SIZE);
 
   // By default the viewport should match the scene width/height
 
@@ -2529,7 +2420,7 @@ int UtcDaliRenderTaskSetViewportSize(void)
   application.SendNotification();
   application.Render();
 
-  DALI_TEST_EQUALS(task.GetCurrentViewportSize(), newSize, Math::MACHINE_EPSILON_1, TEST_LOCATION);
+  DALI_TEST_EQUALS(task.GetCurrentProperty<Vector2>(RenderTask::Property::VIEWPORT_SIZE), newSize, Math::MACHINE_EPSILON_1, TEST_LOCATION);
 
   // Set by Property test
   Vector2 newSize2(50.0f, 50.0f);
@@ -2541,7 +2432,7 @@ int UtcDaliRenderTaskSetViewportSize(void)
   application.SendNotification();
   application.Render();
 
-  DALI_TEST_EQUALS(task.GetCurrentViewportSize(), newSize2, Math::MACHINE_EPSILON_1, TEST_LOCATION);
+  DALI_TEST_EQUALS(task.GetCurrentProperty<Vector2>(RenderTask::Property::VIEWPORT_SIZE), newSize2, Math::MACHINE_EPSILON_1, TEST_LOCATION);
   DALI_TEST_EQUALS(task.GetProperty<Vector2>(RenderTask::Property::VIEWPORT_SIZE), newSize2, TEST_LOCATION);
   DALI_TEST_EQUALS(task.GetCurrentProperty<Vector2>(RenderTask::Property::VIEWPORT_SIZE), newSize2, TEST_LOCATION);
 
@@ -2555,7 +2446,7 @@ int UtcDaliRenderTaskSetViewportSize(void)
 
   // Perform 1000ms worth of updates at which point animation should have completed.
   Wait(application, 1000);
-  DALI_TEST_EQUALS(task.GetCurrentViewportSize(), newSize3, Math::MACHINE_EPSILON_1, TEST_LOCATION);
+  DALI_TEST_EQUALS(task.GetCurrentProperty<Vector2>(RenderTask::Property::VIEWPORT_SIZE), newSize3, Math::MACHINE_EPSILON_1, TEST_LOCATION);
   DALI_TEST_EQUALS(task.GetCurrentProperty<Vector2>(RenderTask::Property::VIEWPORT_SIZE), newSize3, Math::MACHINE_EPSILON_1, TEST_LOCATION);
   DALI_TEST_EQUALS(task.GetProperty<Vector2>(RenderTask::Property::VIEWPORT_SIZE), newSize3, Math::MACHINE_EPSILON_1, TEST_LOCATION);
 
@@ -2571,7 +2462,7 @@ int UtcDaliRenderTaskSetViewportSize(void)
 
   // Perform 1000ms worth of updates at which point animation should have completed.
   Wait(application, 1000);
-  DALI_TEST_EQUALS(task.GetCurrentViewportSize(), newSize4, Math::MACHINE_EPSILON_1, TEST_LOCATION);
+  DALI_TEST_EQUALS(task.GetCurrentProperty<Vector2>(RenderTask::Property::VIEWPORT_SIZE), newSize4, Math::MACHINE_EPSILON_1, TEST_LOCATION);
   DALI_TEST_EQUALS(task.GetCurrentProperty<Vector2>(RenderTask::Property::VIEWPORT_SIZE), newSize4, Math::MACHINE_EPSILON_1, TEST_LOCATION);
   DALI_TEST_EQUALS(task.GetProperty<Vector2>(RenderTask::Property::VIEWPORT_SIZE), newSize4, Math::MACHINE_EPSILON_1, TEST_LOCATION);
 
@@ -2878,6 +2769,9 @@ int UtcDaliRenderTaskSetCullModeP(void)
   task.SetCullMode(false);
 
   DALI_TEST_EQUALS(task.GetCullMode(), false, TEST_LOCATION);
+
+  // Flush message, for line coverage
+  application.SendNotification();
 
   END_TEST;
 }
@@ -3567,9 +3461,10 @@ int UtcDaliRenderTaskOnceNoSync05(void)
   // START PROCESS/RENDER                    Input,     Expected  Input,    Expected
   DALI_TEST_CHECK(UpdateRender(application, drawTrace, true, finished, false, false, __LINE__));
 
-  // CHANGE TO RENDER ONCE,
+  // CHANGE TO RENDER ONCE, but not send message to update render thread.
+  // Note that their is no updates under source actor, so the render task to FBO will be skipped.
   newTask.SetRefreshRate(RenderTask::REFRESH_ONCE);
-  DALI_TEST_CHECK(UpdateRender(application, drawTrace, true, finished, false, false, __LINE__));
+  DALI_TEST_CHECK(UpdateRender(application, drawTrace, false, finished, false, false, __LINE__));
 
   END_TEST;
 }
@@ -3791,7 +3686,7 @@ int UtcDaliRenderTaskWorldToViewport(void)
 
   CameraActor camera = task.GetCameraActor();
 
-  Vector2 screenSize = task.GetCurrentViewportSize();
+  Vector2 screenSize = task.GetCurrentProperty<Vector2>(RenderTask::Property::VIEWPORT_SIZE);
 
   float screenX = 0.0;
   float screenY = 0.0;
@@ -4043,24 +3938,6 @@ int UtcDaliRenderTaskSetCullModeNegative(void)
   END_TEST;
 }
 
-int UtcDaliRenderTaskSetViewportNegative(void)
-{
-  // TODO : This API is deprecated. Remove it when API remove patch.
-  TestApplication  application;
-  Dali::RenderTask instance;
-  try
-  {
-    BoundsInteger arg1;
-    instance.SetViewport(arg1);
-    DALI_TEST_CHECK(false); // Should not get here
-  }
-  catch(...)
-  {
-    DALI_TEST_CHECK(true); // We expect an assert
-  }
-  END_TEST;
-}
-
 int UtcDaliRenderTaskSetExclusiveNegative(void)
 {
   TestApplication  application;
@@ -4297,23 +4174,6 @@ int UtcDaliRenderTaskGetCullModeNegative(void)
   END_TEST;
 }
 
-int UtcDaliRenderTaskGetViewportNegative(void)
-{
-  // TODO : This API is deprecated. Remove it when API remove patch.
-  TestApplication  application;
-  Dali::RenderTask instance;
-  try
-  {
-    instance.GetViewport();
-    DALI_TEST_CHECK(false); // Should not get here
-  }
-  catch(...)
-  {
-    DALI_TEST_CHECK(true); // We expect an assert
-  }
-  END_TEST;
-}
-
 int UtcDaliRenderTaskIsExclusiveNegative(void)
 {
   TestApplication  application;
@@ -4473,38 +4333,6 @@ int UtcDaliRenderTaskWorldToViewportNegative(void)
     float         arg2(0.0f);
     float         arg3(0.0f);
     instance.WorldToViewport(arg1, arg2, arg3);
-    DALI_TEST_CHECK(false); // Should not get here
-  }
-  catch(...)
-  {
-    DALI_TEST_CHECK(true); // We expect an assert
-  }
-  END_TEST;
-}
-
-int UtcDaliRenderTaskGetCurrentViewportSizeNegative(void)
-{
-  TestApplication  application;
-  Dali::RenderTask instance;
-  try
-  {
-    instance.GetCurrentViewportSize();
-    DALI_TEST_CHECK(false); // Should not get here
-  }
-  catch(...)
-  {
-    DALI_TEST_CHECK(true); // We expect an assert
-  }
-  END_TEST;
-}
-
-int UtcDaliRenderTaskGetCurrentViewportPositionNegative(void)
-{
-  TestApplication  application;
-  Dali::RenderTask instance;
-  try
-  {
-    instance.GetCurrentViewportPosition();
     DALI_TEST_CHECK(false); // Should not get here
   }
   catch(...)
@@ -5056,8 +4884,8 @@ int UtcDaliRenderTaskViewportGuideActor(void)
   application.SendNotification();
   application.Render(16);
 
-  Vector2 viewportPosition = renderTask.GetCurrentViewportPosition();
-  Vector2 viewportSize     = renderTask.GetCurrentViewportSize();
+  Vector2 viewportPosition = renderTask.GetCurrentProperty<Vector2>(RenderTask::Property::VIEWPORT_POSITION);
+  Vector2 viewportSize     = renderTask.GetCurrentProperty<Vector2>(RenderTask::Property::VIEWPORT_SIZE);
 
   DALI_TEST_EQUALS(viewportSize, Vector2(300, 300), TEST_LOCATION);
   DALI_TEST_EQUALS(viewportPosition, Vector2(90, 250), TEST_LOCATION);
@@ -5455,8 +5283,8 @@ int UtcDaliRenderTaskViewportGuideActorDestroyed(void)
   application.SendNotification();
   application.Render(16);
 
-  Vector2 viewportPosition = renderTask.GetCurrentViewportPosition();
-  Vector2 viewportSize     = renderTask.GetCurrentViewportSize();
+  Vector2 viewportPosition = renderTask.GetCurrentProperty<Vector2>(RenderTask::Property::VIEWPORT_POSITION);
+  Vector2 viewportSize     = renderTask.GetCurrentProperty<Vector2>(RenderTask::Property::VIEWPORT_SIZE);
 
   // Check viewport return scene positoin size without guide actor
   DALI_TEST_EQUALS(viewportSize, sceneSize, TEST_LOCATION);
@@ -5469,8 +5297,8 @@ int UtcDaliRenderTaskViewportGuideActorDestroyed(void)
   application.SendNotification();
   application.Render(16);
 
-  viewportPosition = renderTask.GetCurrentViewportPosition();
-  viewportSize     = renderTask.GetCurrentViewportSize();
+  viewportPosition = renderTask.GetCurrentProperty<Vector2>(RenderTask::Property::VIEWPORT_POSITION);
+  viewportSize     = renderTask.GetCurrentProperty<Vector2>(RenderTask::Property::VIEWPORT_SIZE);
 
   DALI_TEST_EQUALS(viewportSize, Vector2(300, 300), TEST_LOCATION);
   DALI_TEST_EQUALS(viewportPosition, Vector2(90, 250), TEST_LOCATION);
@@ -5483,8 +5311,8 @@ int UtcDaliRenderTaskViewportGuideActorDestroyed(void)
   application.SendNotification();
   application.Render(16);
 
-  viewportPosition = renderTask.GetCurrentViewportPosition();
-  viewportSize     = renderTask.GetCurrentViewportSize();
+  viewportPosition = renderTask.GetCurrentProperty<Vector2>(RenderTask::Property::VIEWPORT_POSITION);
+  viewportSize     = renderTask.GetCurrentProperty<Vector2>(RenderTask::Property::VIEWPORT_SIZE);
 
   DALI_TEST_EQUALS(viewportSize, Vector2(300, 300), TEST_LOCATION);
   DALI_TEST_EQUALS(viewportPosition, Vector2(90, 250), TEST_LOCATION);
@@ -5500,8 +5328,8 @@ int UtcDaliRenderTaskViewportGuideActorDestroyed(void)
   application.SendNotification();
   application.Render(16);
 
-  viewportPosition = renderTask.GetCurrentViewportPosition();
-  viewportSize     = renderTask.GetCurrentViewportSize();
+  viewportPosition = renderTask.GetCurrentProperty<Vector2>(RenderTask::Property::VIEWPORT_POSITION);
+  viewportSize     = renderTask.GetCurrentProperty<Vector2>(RenderTask::Property::VIEWPORT_SIZE);
 
   // Check view port revert as origin well.
   DALI_TEST_EQUALS(viewportSize, sceneSize, TEST_LOCATION);
@@ -5515,8 +5343,8 @@ int UtcDaliRenderTaskViewportGuideActorDestroyed(void)
   application.SendNotification();
   application.Render(16);
 
-  viewportPosition = renderTask.GetCurrentViewportPosition();
-  viewportSize     = renderTask.GetCurrentViewportSize();
+  viewportPosition = renderTask.GetCurrentProperty<Vector2>(RenderTask::Property::VIEWPORT_POSITION);
+  viewportSize     = renderTask.GetCurrentProperty<Vector2>(RenderTask::Property::VIEWPORT_SIZE);
 
   DALI_TEST_EQUALS(viewportSize, sceneSize, TEST_LOCATION);
   DALI_TEST_EQUALS(viewportPosition, Vector2(0, 0), TEST_LOCATION);
@@ -5524,7 +5352,7 @@ int UtcDaliRenderTaskViewportGuideActorDestroyed(void)
   END_TEST;
 }
 
-int UtcDaliRenderTaskSetPartialUpdate(void)
+int UtcDaliRenderTaskSetPartialUpdate01(void)
 {
   TestApplication application(
     TestApplication::DEFAULT_SURFACE_WIDTH,
@@ -5537,6 +5365,8 @@ int UtcDaliRenderTaskSetPartialUpdate(void)
   tet_infoline("Check the damaged rects with render task");
 
   const TestGlAbstraction::ScissorParams& glScissorParams(application.GetGlAbstraction().GetScissorParams());
+  TraceCallStack&                         drawTrace = application.GetGlAbstraction().GetDrawTrace();
+  drawTrace.Enable(true);
 
   Actor actor = CreateRenderableActor();
   actor.SetProperty(Actor::Property::PIVOT, Pivot::TOP_LEFT);
@@ -5609,24 +5439,96 @@ int UtcDaliRenderTaskSetPartialUpdate(void)
 
   renderer.SetTextures(textureSet);
 
-  // Next frame after FBO. actor is drty always.
-  for(int i = 0; i < 10; ++i)
+  auto RenderAndCheckDirtyRects = [&](bool expectDirtyRects, const char* testLocation)
   {
+    damagedRects.clear();
     application.SendNotification();
     application.PreRenderWithPartialUpdate(TestApplication::RENDER_FRAME_INTERVAL, nullptr, damagedRects);
 
-    clippingRect = BoundsInteger(0, 752, 48, 48);
-    DALI_TEST_EQUALS(damagedRects.size(), 1, TEST_LOCATION);
-    DirtyRectChecker(damagedRects, {clippingRect}, true, TEST_LOCATION);
-    DALI_TEST_EQUALS<BoundsInteger>(clippingRect, damagedRects[0], TEST_LOCATION);
+    DALI_TEST_EQUALS(damagedRects.size() > 0, expectDirtyRects, testLocation);
 
+    if(expectDirtyRects)
+    {
+      clippingRect = BoundsInteger(0, 752, 48, 48);
+      DALI_TEST_EQUALS(damagedRects.size(), 1, testLocation);
+      DirtyRectChecker(damagedRects, {clippingRect}, true, testLocation);
+      DALI_TEST_EQUALS<BoundsInteger>(clippingRect, damagedRects[0], testLocation);
+    }
+    else
+    {
+      DALI_TEST_EQUALS(damagedRects.size(), 0, testLocation);
+      clippingRect = BoundsInteger();
+    }
+    drawTrace.Reset();
     application.RenderWithPartialUpdate(damagedRects, clippingRect);
-    DALI_TEST_EQUALS(clippingRect.x, glScissorParams.x, TEST_LOCATION);
-    DALI_TEST_EQUALS(clippingRect.y, glScissorParams.y, TEST_LOCATION);
-    DALI_TEST_EQUALS(clippingRect.width, glScissorParams.width, TEST_LOCATION);
-    DALI_TEST_EQUALS(clippingRect.height, glScissorParams.height, TEST_LOCATION);
 
+    if(expectDirtyRects)
+    {
+      DALI_TEST_EQUALS(clippingRect.x, glScissorParams.x, testLocation);
+      DALI_TEST_EQUALS(clippingRect.y, glScissorParams.y, testLocation);
+      DALI_TEST_EQUALS(clippingRect.width, glScissorParams.width, testLocation);
+      DALI_TEST_EQUALS(clippingRect.height, glScissorParams.height, testLocation);
+    }
+    else
+    {
+      DALI_TEST_CHECK(!drawTrace.FindMethod("DrawElements") && !drawTrace.FindMethod("DrawArrays"));
+    }
     damagedRects.clear();
+  };
+
+  // The actor is dirty once when its framebuffer texture is assigned, but not on subsequent unchanged frames.
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  Actor childActor = CreateRenderableActor();
+  childActor.SetProperty(Actor::Property::PIVOT, Pivot::TOP_LEFT);
+  childActor.SetProperty(Actor::Property::PARENT_ORIGIN, ParentOrigin::TOP_LEFT);
+  childActor.SetProperty(Actor::Property::POSITION, Vector3(0.0f, 0.0f, 0.0f));
+  childActor.SetProperty(Actor::Property::SIZE, Vector3(16.0f, 16.0f, 0.0f));
+  DevelActor::SetResizePolicy(childActor, ResizePolicy::FIXED, Dimension::ALL_DIMENSIONS);
+
+  // Adding a child render item dirties the framebuffer once.
+  rootActor.Add(childActor);
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  // Changing the child position dirties the framebuffer once.
+  childActor.SetProperty(Actor::Property::POSITION, Vector3(4.0f, 4.0f, 0.0f));
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  // Check that animated position dirties the framebuffer always.
+  Animation animation = Animation::New(TestApplication::RENDER_FRAME_INTERVAL * 10 * 0.001f);
+  animation.AnimateTo(Property(childActor, Actor::Property::POSITION), Vector3(8.0f, 8.0f, 0.0f));
+  animation.Play();
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(true, TEST_LOCATION);
+  }
+
+  // Animation finished
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  // Removing the child from the render task source dirties the framebuffer once.
+  rootActor.Remove(childActor);
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
   }
 
   // Remove framebuffer texture
@@ -5702,6 +5604,773 @@ int UtcDaliRenderTaskSetPartialUpdate(void)
   DALI_TEST_EQUALS<BoundsInteger>(clippingRect, damagedRects[0], TEST_LOCATION);
 
   application.RenderWithPartialUpdate(damagedRects, clippingRect);
+
+  END_TEST;
+}
+
+int UtcDaliRenderTaskSetPartialUpdate02(void)
+{
+  TestApplication application(
+    TestApplication::DEFAULT_SURFACE_WIDTH,
+    TestApplication::DEFAULT_SURFACE_HEIGHT,
+    TestApplication::DEFAULT_HORIZONTAL_DPI,
+    TestApplication::DEFAULT_VERTICAL_DPI,
+    true,
+    true);
+  application.GetGlAbstraction().SetCheckFramebufferStatusResult(GL_FRAMEBUFFER_COMPLETE);
+
+  tet_infoline("Check dirty rects are propagated through nested framebuffers");
+
+  const TestGlAbstraction::ScissorParams& glScissorParams(application.GetGlAbstraction().GetScissorParams());
+  TraceCallStack&                         drawTrace = application.GetGlAbstraction().GetDrawTrace();
+  drawTrace.Enable(true);
+
+  constexpr uint32_t FRAME_BUFFER_SIZE = 16u;
+  const Size         cameraSize(TestApplication::DEFAULT_SURFACE_WIDTH, TestApplication::DEFAULT_SURFACE_HEIGHT);
+
+  auto CreateCamera = [&]()
+  {
+    CameraActor camera = CameraActor::New(cameraSize);
+    camera.SetProperty(Actor::Property::PIVOT, Pivot::CENTER);
+    camera.SetProperty(Actor::Property::PARENT_ORIGIN, ParentOrigin::CENTER);
+    application.GetScene().Add(camera);
+    return camera;
+  };
+
+  auto CreateTextureActor = [](Texture texture)
+  {
+    constexpr uint32_t FRAME_BUFFER_SIZE = 16u;
+
+    Actor actor = CreateRenderableActor();
+    actor.SetProperty(Actor::Property::PIVOT, Pivot::TOP_LEFT);
+    actor.SetProperty(Actor::Property::SIZE, Vector3(FRAME_BUFFER_SIZE, FRAME_BUFFER_SIZE, 0.0f));
+    DevelActor::SetResizePolicy(actor, ResizePolicy::FIXED, Dimension::ALL_DIMENSIONS);
+
+    TextureSet textureSet = TextureSet::New();
+    textureSet.SetTexture(0u, texture);
+    actor.GetRendererAt(0u).SetTextures(textureSet);
+    return actor;
+  };
+
+  Texture     frameBufferTexture1 = Texture::New(TextureType::TEXTURE_2D, Pixel::RGBA8888, FRAME_BUFFER_SIZE, FRAME_BUFFER_SIZE);
+  Texture     frameBufferTexture2 = Texture::New(TextureType::TEXTURE_2D, Pixel::RGBA8888, FRAME_BUFFER_SIZE, FRAME_BUFFER_SIZE);
+  Texture     frameBufferTexture3 = Texture::New(TextureType::TEXTURE_2D, Pixel::RGBA8888, FRAME_BUFFER_SIZE, FRAME_BUFFER_SIZE);
+  FrameBuffer frameBuffer1        = FrameBuffer::New(FRAME_BUFFER_SIZE, FRAME_BUFFER_SIZE);
+  FrameBuffer frameBuffer2        = FrameBuffer::New(FRAME_BUFFER_SIZE, FRAME_BUFFER_SIZE);
+  FrameBuffer frameBuffer3        = FrameBuffer::New(FRAME_BUFFER_SIZE, FRAME_BUFFER_SIZE);
+  frameBuffer1.AttachColorTexture(frameBufferTexture1);
+  frameBuffer2.AttachColorTexture(frameBufferTexture2);
+  frameBuffer3.AttachColorTexture(frameBufferTexture3);
+
+  Actor sourceActor1 = CreateRenderableActor();
+  sourceActor1.SetProperty(Actor::Property::PIVOT, Pivot::TOP_LEFT);
+  sourceActor1.SetProperty(Actor::Property::SIZE, Vector3(FRAME_BUFFER_SIZE, FRAME_BUFFER_SIZE, 0.0f));
+  DevelActor::SetResizePolicy(sourceActor1, ResizePolicy::FIXED, Dimension::ALL_DIMENSIONS);
+  application.GetScene().Add(sourceActor1);
+
+  Actor sourceActor2 = CreateTextureActor(frameBufferTexture1);
+  application.GetScene().Add(sourceActor2);
+  Actor sourceActor3 = CreateTextureActor(frameBufferTexture2);
+  application.GetScene().Add(sourceActor3);
+
+  Actor screenActor = CreateRenderableActor();
+  screenActor.SetProperty(Actor::Property::PIVOT, Pivot::TOP_LEFT);
+  screenActor.SetProperty(Actor::Property::POSITION, Vector3(16.0f, 16.0f, 0.0f));
+  screenActor.SetProperty(Actor::Property::SIZE, Vector3(FRAME_BUFFER_SIZE, FRAME_BUFFER_SIZE, 0.0f));
+  DevelActor::SetResizePolicy(screenActor, ResizePolicy::FIXED, Dimension::ALL_DIMENSIONS);
+  application.GetScene().Add(screenActor);
+
+  RenderTaskList taskList            = application.GetScene().GetRenderTaskList();
+  auto           CreateOffscreenTask = [&](Actor sourceActor, CameraActor camera, FrameBuffer frameBuffer, int32_t orderIndex)
+  {
+    RenderTask task = taskList.CreateTask();
+    task.SetCameraActor(camera);
+    task.SetSourceActor(sourceActor);
+    task.SetInputEnabled(false);
+    task.SetClearColor(Vector4(0.0f, 0.0f, 0.0f, 0.0f));
+    task.SetClearEnabled(true);
+    task.SetExclusive(true);
+    task.SetRefreshRate(RenderTask::REFRESH_ALWAYS);
+    task.SetFrameBuffer(frameBuffer);
+    task.SetOrderIndex(orderIndex);
+    return task;
+  };
+
+  RenderTask renderTask1 = CreateOffscreenTask(sourceActor1, CreateCamera(), frameBuffer1, 1);
+  RenderTask renderTask2 = CreateOffscreenTask(sourceActor2, CreateCamera(), frameBuffer2, 2);
+  RenderTask renderTask3 = CreateOffscreenTask(sourceActor3, CreateCamera(), frameBuffer3, 3);
+
+  std::vector<BoundsInteger> damagedRects;
+  BoundsInteger              clippingRect;
+
+  auto RenderAndCheckDirtyRects = [&](bool expectDirtyRects, const char* testLocation)
+  {
+    damagedRects.clear();
+    application.SendNotification();
+    application.PreRenderWithPartialUpdate(TestApplication::RENDER_FRAME_INTERVAL, nullptr, damagedRects);
+
+    DALI_TEST_EQUALS(damagedRects.size() > 0, expectDirtyRects, testLocation);
+
+    if(expectDirtyRects)
+    {
+      clippingRect = BoundsInteger(0, 752, 48, 48);
+      DALI_TEST_EQUALS(damagedRects.size(), 1, testLocation);
+      DirtyRectChecker(damagedRects, {clippingRect}, true, testLocation);
+      DALI_TEST_EQUALS<BoundsInteger>(clippingRect, damagedRects[0], testLocation);
+    }
+    else
+    {
+      DALI_TEST_EQUALS(damagedRects.size(), 0, testLocation);
+      clippingRect = BoundsInteger();
+    }
+    drawTrace.Reset();
+    application.RenderWithPartialUpdate(damagedRects, clippingRect);
+
+    if(expectDirtyRects)
+    {
+      DALI_TEST_EQUALS(clippingRect.x, glScissorParams.x, testLocation);
+      DALI_TEST_EQUALS(clippingRect.y, glScissorParams.y, testLocation);
+      DALI_TEST_EQUALS(clippingRect.width, glScissorParams.width, testLocation);
+      DALI_TEST_EQUALS(clippingRect.height, glScissorParams.height, testLocation);
+    }
+    else
+    {
+      DALI_TEST_CHECK(!drawTrace.FindMethod("DrawElements") && !drawTrace.FindMethod("DrawArrays"));
+    }
+    damagedRects.clear();
+  };
+
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  TextureSet screenTextureSet = TextureSet::New();
+  screenTextureSet.SetTexture(0u, frameBufferTexture3);
+  screenActor.GetRendererAt(0u).SetTextures(screenTextureSet);
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  Actor childActor = CreateRenderableActor();
+  childActor.SetProperty(Actor::Property::PIVOT, Pivot::TOP_LEFT);
+  childActor.SetProperty(Actor::Property::PARENT_ORIGIN, ParentOrigin::TOP_LEFT);
+  childActor.SetProperty(Actor::Property::SIZE, Vector3(FRAME_BUFFER_SIZE, FRAME_BUFFER_SIZE, 0.0f));
+  DevelActor::SetResizePolicy(childActor, ResizePolicy::FIXED, Dimension::ALL_DIMENSIONS);
+  sourceActor1.Add(childActor);
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  childActor.SetProperty(Actor::Property::POSITION, Vector3(4.0f, 4.0f, 0.0f));
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  Animation animation = Animation::New(TestApplication::RENDER_FRAME_INTERVAL * 10 * 0.001f);
+  animation.AnimateTo(Property(childActor, Actor::Property::POSITION), Vector3(8.0f, 8.0f, 0.0f));
+  animation.Play();
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(true, TEST_LOCATION);
+  }
+
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  sourceActor1.Remove(childActor);
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  END_TEST;
+}
+
+int UtcDaliRenderTaskSetPartialUpdate03(void)
+{
+  TestApplication application(
+    TestApplication::DEFAULT_SURFACE_WIDTH,
+    TestApplication::DEFAULT_SURFACE_HEIGHT,
+    TestApplication::DEFAULT_HORIZONTAL_DPI,
+    TestApplication::DEFAULT_VERTICAL_DPI,
+    true,
+    true);
+  application.GetGlAbstraction().SetCheckFramebufferStatusResult(GL_FRAMEBUFFER_COMPLETE);
+
+  tet_infoline("Check dirty rects are updated when an offscreen render task camera changes");
+
+  const TestGlAbstraction::ScissorParams& glScissorParams(application.GetGlAbstraction().GetScissorParams());
+  TraceCallStack&                         drawTrace = application.GetGlAbstraction().GetDrawTrace();
+  drawTrace.Enable(true);
+
+  constexpr uint32_t FRAME_BUFFER_SIZE = 16u;
+  const Size         cameraSize(TestApplication::DEFAULT_SURFACE_WIDTH, TestApplication::DEFAULT_SURFACE_HEIGHT);
+
+  Texture     frameBufferTexture = Texture::New(TextureType::TEXTURE_2D, Pixel::RGBA8888, FRAME_BUFFER_SIZE, FRAME_BUFFER_SIZE);
+  FrameBuffer frameBuffer        = FrameBuffer::New(FRAME_BUFFER_SIZE, FRAME_BUFFER_SIZE);
+  frameBuffer.AttachColorTexture(frameBufferTexture);
+
+  Actor sourceActor = CreateRenderableActor();
+  sourceActor.SetProperty(Actor::Property::PIVOT, Pivot::TOP_LEFT);
+  sourceActor.SetProperty(Actor::Property::SIZE, Vector3(FRAME_BUFFER_SIZE, FRAME_BUFFER_SIZE, 0.0f));
+  DevelActor::SetResizePolicy(sourceActor, ResizePolicy::FIXED, Dimension::ALL_DIMENSIONS);
+  application.GetScene().Add(sourceActor);
+
+  CameraActor cameraActor = CameraActor::New(cameraSize);
+  cameraActor.SetProperty(Actor::Property::PIVOT, Pivot::CENTER);
+  cameraActor.SetProperty(Actor::Property::PARENT_ORIGIN, ParentOrigin::CENTER);
+  application.GetScene().Add(cameraActor);
+
+  Actor screenActor = CreateRenderableActor();
+  screenActor.SetProperty(Actor::Property::PIVOT, Pivot::TOP_LEFT);
+  screenActor.SetProperty(Actor::Property::POSITION, Vector3(16.0f, 16.0f, 0.0f));
+  screenActor.SetProperty(Actor::Property::SIZE, Vector3(FRAME_BUFFER_SIZE, FRAME_BUFFER_SIZE, 0.0f));
+  DevelActor::SetResizePolicy(screenActor, ResizePolicy::FIXED, Dimension::ALL_DIMENSIONS);
+  application.GetScene().Add(screenActor);
+  RenderTaskList taskList   = application.GetScene().GetRenderTaskList();
+  RenderTask     renderTask = taskList.CreateTask();
+  renderTask.SetCameraActor(cameraActor);
+  renderTask.SetSourceActor(sourceActor);
+  renderTask.SetInputEnabled(false);
+  renderTask.SetClearColor(Vector4(0.0f, 0.0f, 0.0f, 0.0f));
+  renderTask.SetClearEnabled(true);
+  renderTask.SetExclusive(true);
+  renderTask.SetRefreshRate(RenderTask::REFRESH_ALWAYS);
+  renderTask.SetFrameBuffer(frameBuffer);
+  renderTask.SetOrderIndex(1);
+
+  std::vector<BoundsInteger> damagedRects;
+  BoundsInteger              clippingRect;
+
+  auto RenderAndCheckDirtyRects = [&](bool expectDirtyRects, const char* testLocation)
+  {
+    damagedRects.clear();
+    application.SendNotification();
+    application.PreRenderWithPartialUpdate(TestApplication::RENDER_FRAME_INTERVAL, nullptr, damagedRects);
+
+    DALI_TEST_EQUALS(damagedRects.size() > 0, expectDirtyRects, testLocation);
+
+    if(expectDirtyRects)
+    {
+      clippingRect = BoundsInteger(0, 752, 48, 48);
+      DALI_TEST_EQUALS(damagedRects.size(), 1, testLocation);
+      DirtyRectChecker(damagedRects, {clippingRect}, true, testLocation);
+      DALI_TEST_EQUALS<BoundsInteger>(clippingRect, damagedRects[0], testLocation);
+    }
+    else
+    {
+      DALI_TEST_EQUALS(damagedRects.size(), 0, testLocation);
+      clippingRect = BoundsInteger();
+    }
+    drawTrace.Reset();
+    application.RenderWithPartialUpdate(damagedRects, clippingRect);
+
+    if(expectDirtyRects)
+    {
+      DALI_TEST_EQUALS(clippingRect.x, glScissorParams.x, testLocation);
+      DALI_TEST_EQUALS(clippingRect.y, glScissorParams.y, testLocation);
+      DALI_TEST_EQUALS(clippingRect.width, glScissorParams.width, testLocation);
+      DALI_TEST_EQUALS(clippingRect.height, glScissorParams.height, testLocation);
+    }
+    else
+    {
+      DALI_TEST_CHECK(!drawTrace.FindMethod("DrawElements") && !drawTrace.FindMethod("DrawArrays"));
+    }
+    damagedRects.clear();
+  };
+
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  TextureSet screenTextureSet = TextureSet::New();
+  screenTextureSet.SetTexture(0u, frameBufferTexture);
+  screenActor.GetRendererAt(0u).SetTextures(screenTextureSet);
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  Actor childActor = CreateRenderableActor();
+  childActor.SetProperty(Actor::Property::PIVOT, Pivot::TOP_LEFT);
+  childActor.SetProperty(Actor::Property::PARENT_ORIGIN, ParentOrigin::TOP_LEFT);
+  childActor.SetProperty(Actor::Property::SIZE, Vector3(FRAME_BUFFER_SIZE, FRAME_BUFFER_SIZE, 0.0f));
+  DevelActor::SetResizePolicy(childActor, ResizePolicy::FIXED, Dimension::ALL_DIMENSIONS);
+  sourceActor.Add(childActor);
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  cameraActor.SetProperty(Actor::Property::POSITION, Vector3(4.0f, 0.0f, 0.0f));
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  Animation animation = Animation::New(TestApplication::RENDER_FRAME_INTERVAL * 10 * 0.001f);
+  animation.AnimateTo(Property(cameraActor, Actor::Property::POSITION), Vector3(8.0f, 0.0f, 0.0f));
+  animation.Play();
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(true, TEST_LOCATION);
+  }
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+  animation.Clear();
+  animation.AnimateTo(Property(cameraActor, CameraActor::Property::FIELD_OF_VIEW), Radian(Degree(60.0f)).radian);
+  animation.Play();
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(true, TEST_LOCATION);
+  }
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  cameraActor.SetProperty(CameraActor::Property::TARGET_POSITION, Vector3(1.0f, 1.0f, 0.0f));
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  sourceActor.Remove(childActor);
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  END_TEST;
+}
+
+int UtcDaliRenderTaskSetPartialUpdate04(void)
+{
+  TestApplication application(
+    TestApplication::DEFAULT_SURFACE_WIDTH,
+    TestApplication::DEFAULT_SURFACE_HEIGHT,
+    TestApplication::DEFAULT_HORIZONTAL_DPI,
+    TestApplication::DEFAULT_VERTICAL_DPI,
+    true,
+    true);
+  application.GetGlAbstraction().SetCheckFramebufferStatusResult(GL_FRAMEBUFFER_COMPLETE);
+
+  tet_infoline("Check dirty rects are updated when an offscreen render task itself property changes");
+
+  const TestGlAbstraction::ScissorParams& glScissorParams(application.GetGlAbstraction().GetScissorParams());
+  TraceCallStack&                         drawTrace = application.GetGlAbstraction().GetDrawTrace();
+  drawTrace.Enable(true);
+
+  constexpr uint32_t FRAME_BUFFER_SIZE = 16u;
+  const Size         cameraSize(TestApplication::DEFAULT_SURFACE_WIDTH, TestApplication::DEFAULT_SURFACE_HEIGHT);
+
+  Texture     frameBufferTexture = Texture::New(TextureType::TEXTURE_2D, Pixel::RGBA8888, FRAME_BUFFER_SIZE, FRAME_BUFFER_SIZE);
+  FrameBuffer frameBuffer        = FrameBuffer::New(FRAME_BUFFER_SIZE, FRAME_BUFFER_SIZE);
+  frameBuffer.AttachColorTexture(frameBufferTexture);
+
+  Actor sourceActor = CreateRenderableActor();
+  sourceActor.SetProperty(Actor::Property::PIVOT, Pivot::TOP_LEFT);
+  sourceActor.SetProperty(Actor::Property::SIZE, Vector3(FRAME_BUFFER_SIZE, FRAME_BUFFER_SIZE, 0.0f));
+  DevelActor::SetResizePolicy(sourceActor, ResizePolicy::FIXED, Dimension::ALL_DIMENSIONS);
+  application.GetScene().Add(sourceActor);
+
+  CameraActor cameraActor = CameraActor::New(cameraSize);
+  cameraActor.SetProperty(Actor::Property::PIVOT, Pivot::CENTER);
+  cameraActor.SetProperty(Actor::Property::PARENT_ORIGIN, ParentOrigin::CENTER);
+  application.GetScene().Add(cameraActor);
+
+  Actor screenActor = CreateRenderableActor();
+  screenActor.SetProperty(Actor::Property::PIVOT, Pivot::TOP_LEFT);
+  screenActor.SetProperty(Actor::Property::POSITION, Vector3(16.0f, 16.0f, 0.0f));
+  screenActor.SetProperty(Actor::Property::SIZE, Vector3(FRAME_BUFFER_SIZE, FRAME_BUFFER_SIZE, 0.0f));
+  DevelActor::SetResizePolicy(screenActor, ResizePolicy::FIXED, Dimension::ALL_DIMENSIONS);
+  application.GetScene().Add(screenActor);
+  RenderTaskList taskList   = application.GetScene().GetRenderTaskList();
+  RenderTask     renderTask = taskList.CreateTask();
+  renderTask.SetCameraActor(cameraActor);
+  renderTask.SetSourceActor(sourceActor);
+  renderTask.SetInputEnabled(false);
+  renderTask.SetClearColor(Vector4(0.0f, 0.0f, 0.0f, 0.0f));
+  renderTask.SetClearEnabled(true);
+  renderTask.SetExclusive(true);
+  renderTask.SetRefreshRate(RenderTask::REFRESH_ALWAYS);
+  renderTask.SetFrameBuffer(frameBuffer);
+  renderTask.SetOrderIndex(1);
+
+  std::vector<BoundsInteger> damagedRects;
+  BoundsInteger              clippingRect;
+
+  auto RenderAndCheckDirtyRects = [&](bool expectDirtyRects, const char* testLocation)
+  {
+    damagedRects.clear();
+    application.SendNotification();
+    application.PreRenderWithPartialUpdate(TestApplication::RENDER_FRAME_INTERVAL, nullptr, damagedRects);
+
+    DALI_TEST_EQUALS(damagedRects.size() > 0, expectDirtyRects, testLocation);
+
+    if(expectDirtyRects)
+    {
+      clippingRect = BoundsInteger(0, 752, 48, 48);
+      DALI_TEST_EQUALS(damagedRects.size(), 1, testLocation);
+      DirtyRectChecker(damagedRects, {clippingRect}, true, testLocation);
+      DALI_TEST_EQUALS<BoundsInteger>(clippingRect, damagedRects[0], testLocation);
+    }
+    else
+    {
+      DALI_TEST_EQUALS(damagedRects.size(), 0, testLocation);
+      clippingRect = BoundsInteger();
+    }
+    drawTrace.Reset();
+    application.RenderWithPartialUpdate(damagedRects, clippingRect);
+
+    if(expectDirtyRects)
+    {
+      DALI_TEST_EQUALS(clippingRect.x, glScissorParams.x, testLocation);
+      DALI_TEST_EQUALS(clippingRect.y, glScissorParams.y, testLocation);
+      DALI_TEST_EQUALS(clippingRect.width, glScissorParams.width, testLocation);
+      DALI_TEST_EQUALS(clippingRect.height, glScissorParams.height, testLocation);
+    }
+    else
+    {
+      DALI_TEST_CHECK(!drawTrace.FindMethod("DrawElements") && !drawTrace.FindMethod("DrawArrays"));
+    }
+    damagedRects.clear();
+  };
+
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  TextureSet screenTextureSet = TextureSet::New();
+  screenTextureSet.SetTexture(0u, frameBufferTexture);
+  screenActor.GetRendererAt(0u).SetTextures(screenTextureSet);
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  Actor childActor = CreateRenderableActor();
+  childActor.SetProperty(Actor::Property::PIVOT, Pivot::TOP_LEFT);
+  childActor.SetProperty(Actor::Property::PARENT_ORIGIN, ParentOrigin::TOP_LEFT);
+  childActor.SetProperty(Actor::Property::SIZE, Vector3(FRAME_BUFFER_SIZE, FRAME_BUFFER_SIZE, 0.0f));
+  DevelActor::SetResizePolicy(childActor, ResizePolicy::FIXED, Dimension::ALL_DIMENSIONS);
+  sourceActor.Add(childActor);
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  renderTask.SetClearColor(Vector4(1.0f, 1.0f, 1.0f, 1.0f));
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  renderTask.SetClearEnabled(false);
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  renderTask.SetCullMode(false);
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  Animation animation = Animation::New(TestApplication::RENDER_FRAME_INTERVAL * 10 * 0.001f);
+  animation.AnimateTo(Property(renderTask, RenderTask::Property::VIEWPORT_POSITION), Vector2(1.0f, 1.0f));
+  animation.Play();
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(true, TEST_LOCATION);
+  }
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+  animation.Clear(); // Ensure to remove animator and PropertyResetter.
+
+  renderTask.SetViewportSize(Vector2(400, 400));
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  renderTask.SetRenderedScaleFactor(Vector2(0.5f, 2.0f));
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  renderTask.SetViewportGuideActor(sourceActor);
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  renderTask.ResetViewportGuideActor();
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  renderTask.RenderUntil(childActor);
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  renderTask.RenderUntil(Actor());
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  sourceActor.Remove(childActor);
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  END_TEST;
+}
+
+int UtcDaliRenderTaskSetPartialUpdate05(void)
+{
+  TestApplication application(
+    TestApplication::DEFAULT_SURFACE_WIDTH,
+    TestApplication::DEFAULT_SURFACE_HEIGHT,
+    TestApplication::DEFAULT_HORIZONTAL_DPI,
+    TestApplication::DEFAULT_VERTICAL_DPI,
+    true,
+    true);
+  application.GetGlAbstraction().SetCheckFramebufferStatusResult(GL_FRAMEBUFFER_COMPLETE);
+
+  tet_infoline("Check dirty rects are updated when an offscreen render task capture 3d layer");
+
+  const TestGlAbstraction::ScissorParams& glScissorParams(application.GetGlAbstraction().GetScissorParams());
+  TraceCallStack&                         drawTrace = application.GetGlAbstraction().GetDrawTrace();
+  drawTrace.Enable(true);
+
+  constexpr uint32_t FRAME_BUFFER_SIZE = 16u;
+  const Size         cameraSize(TestApplication::DEFAULT_SURFACE_WIDTH, TestApplication::DEFAULT_SURFACE_HEIGHT);
+
+  Texture     frameBufferTexture = Texture::New(TextureType::TEXTURE_2D, Pixel::RGBA8888, FRAME_BUFFER_SIZE, FRAME_BUFFER_SIZE);
+  FrameBuffer frameBuffer        = FrameBuffer::New(FRAME_BUFFER_SIZE, FRAME_BUFFER_SIZE);
+  frameBuffer.AttachColorTexture(frameBufferTexture);
+
+  Layer layer3d = Layer::New();
+  layer3d.SetProperty(Layer::Property::BEHAVIOR, Dali::Layer::LAYER_3D);
+  application.GetScene().Add(layer3d);
+
+  Actor sourceActor = CreateRenderableActor();
+  sourceActor.SetProperty(Actor::Property::PIVOT, Pivot::TOP_LEFT);
+  sourceActor.SetProperty(Actor::Property::SIZE, Vector3(FRAME_BUFFER_SIZE, FRAME_BUFFER_SIZE, 0.0f));
+  DevelActor::SetResizePolicy(sourceActor, ResizePolicy::FIXED, Dimension::ALL_DIMENSIONS);
+  layer3d.Add(sourceActor);
+
+  CameraActor cameraActor = CameraActor::New(cameraSize);
+  cameraActor.SetProperty(Actor::Property::PIVOT, Pivot::CENTER);
+  cameraActor.SetProperty(Actor::Property::PARENT_ORIGIN, ParentOrigin::CENTER);
+  layer3d.Add(cameraActor);
+
+  Actor screenActor = CreateRenderableActor();
+  screenActor.SetProperty(Actor::Property::PIVOT, Pivot::TOP_LEFT);
+  screenActor.SetProperty(Actor::Property::POSITION, Vector3(16.0f, 16.0f, 0.0f));
+  screenActor.SetProperty(Actor::Property::SIZE, Vector3(FRAME_BUFFER_SIZE, FRAME_BUFFER_SIZE, 0.0f));
+  DevelActor::SetResizePolicy(screenActor, ResizePolicy::FIXED, Dimension::ALL_DIMENSIONS);
+  application.GetScene().Add(screenActor);
+  RenderTaskList taskList   = application.GetScene().GetRenderTaskList();
+  RenderTask     renderTask = taskList.CreateTask();
+  renderTask.SetCameraActor(cameraActor);
+  renderTask.SetSourceActor(layer3d);
+  renderTask.SetInputEnabled(false);
+  renderTask.SetClearColor(Vector4(0.0f, 0.0f, 0.0f, 0.0f));
+  renderTask.SetClearEnabled(true);
+  renderTask.SetExclusive(true);
+  renderTask.SetRefreshRate(RenderTask::REFRESH_ALWAYS);
+  renderTask.SetFrameBuffer(frameBuffer);
+  renderTask.SetOrderIndex(1);
+
+  std::vector<BoundsInteger> damagedRects;
+  BoundsInteger              clippingRect;
+
+  auto RenderAndCheckDirtyRects = [&](bool expectDirtyRects, const char* testLocation)
+  {
+    damagedRects.clear();
+    application.SendNotification();
+    application.PreRenderWithPartialUpdate(TestApplication::RENDER_FRAME_INTERVAL, nullptr, damagedRects);
+
+    DALI_TEST_EQUALS(damagedRects.size() > 0, expectDirtyRects, testLocation);
+
+    if(expectDirtyRects)
+    {
+      clippingRect = BoundsInteger(0, 752, 48, 48);
+      DALI_TEST_EQUALS(damagedRects.size(), 1, testLocation);
+      DirtyRectChecker(damagedRects, {clippingRect}, true, testLocation);
+      DALI_TEST_EQUALS<BoundsInteger>(clippingRect, damagedRects[0], testLocation);
+    }
+    else
+    {
+      DALI_TEST_EQUALS(damagedRects.size(), 0, testLocation);
+      clippingRect = BoundsInteger();
+    }
+    drawTrace.Reset();
+    application.RenderWithPartialUpdate(damagedRects, clippingRect);
+
+    if(expectDirtyRects)
+    {
+      DALI_TEST_EQUALS(clippingRect.x, glScissorParams.x, testLocation);
+      DALI_TEST_EQUALS(clippingRect.y, glScissorParams.y, testLocation);
+      DALI_TEST_EQUALS(clippingRect.width, glScissorParams.width, testLocation);
+      DALI_TEST_EQUALS(clippingRect.height, glScissorParams.height, testLocation);
+    }
+    else
+    {
+      DALI_TEST_CHECK(!drawTrace.FindMethod("DrawElements") && !drawTrace.FindMethod("DrawArrays"));
+    }
+    damagedRects.clear();
+  };
+
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  TextureSet screenTextureSet = TextureSet::New();
+  screenTextureSet.SetTexture(0u, frameBufferTexture);
+  screenActor.GetRendererAt(0u).SetTextures(screenTextureSet);
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  Actor childActor = CreateRenderableActor();
+  childActor.SetProperty(Actor::Property::PIVOT, Pivot::TOP_LEFT);
+  childActor.SetProperty(Actor::Property::PARENT_ORIGIN, ParentOrigin::TOP_LEFT);
+  childActor.SetProperty(Actor::Property::SIZE, Vector3(FRAME_BUFFER_SIZE, FRAME_BUFFER_SIZE, 0.0f));
+  DevelActor::SetResizePolicy(childActor, ResizePolicy::FIXED, Dimension::ALL_DIMENSIONS);
+  sourceActor.Add(childActor);
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  childActor.SetProperty(Actor::Property::POSITION, Vector3(4.0f, 0.0f, 0.0f));
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  Animation animation = Animation::New(TestApplication::RENDER_FRAME_INTERVAL * 10 * 0.001f);
+  animation.AnimateTo(Property(childActor, Actor::Property::POSITION), Vector3(8.0f, 0.0f, 0.0f));
+  animation.Play();
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(true, TEST_LOCATION);
+  }
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  sourceActor.Remove(childActor);
+  for(int i = 0; i < 10; ++i)
+  {
+    tet_printf("i:%d\n", i);
+    RenderAndCheckDirtyRects(i == 0, TEST_LOCATION);
+  }
+
+  END_TEST;
+}
+
+int UtcDaliRenderTaskFramebufferTrackerRefresh(void)
+{
+  TestApplication application;
+  application.GetGlAbstraction().SetCheckFramebufferStatusResult(GL_FRAMEBUFFER_COMPLETE);
+
+  TraceCallStack& drawTrace = application.GetGlAbstraction().GetDrawTrace();
+  drawTrace.Enable(true);
+
+  Actor rootActor = Actor::New();
+  application.GetScene().Add(rootActor);
+
+  CameraActor cameraActor = CameraActor::New(Size(TestApplication::DEFAULT_SURFACE_WIDTH, TestApplication::DEFAULT_SURFACE_HEIGHT));
+  application.GetScene().Add(cameraActor);
+
+  Actor sourceActor = CreateRenderableActorSuccess(application, "aFile.jpg");
+  application.GetScene().Add(sourceActor);
+
+  RenderTask task = CreateRenderTask(application,
+                                     cameraActor,
+                                     rootActor,
+                                     sourceActor,
+                                     RenderTask::REFRESH_ALWAYS,
+                                     true);
+
+  // Render twice so the framebuffer render items become unchanged.
+  application.SendNotification();
+  application.Render();
+  application.SendNotification();
+  application.Render();
+
+  // A one-shot render task with sync enabled must still render unchanged framebuffer items.
+  task.SetRefreshRate(RenderTask::REFRESH_ONCE);
+  application.SendNotification();
+  drawTrace.Reset();
+  application.Render();
+
+  DALI_TEST_CHECK(drawTrace.FindMethod("DrawElements") || drawTrace.FindMethod("DrawArrays"));
+  DALI_TEST_CHECK(application.GetGraphicsSyncImpl().GetLastSyncObject() != nullptr);
 
   END_TEST;
 }
@@ -6090,7 +6759,7 @@ int UtcDaliRenderTaskKeepRenderResult(void)
   RenderTaskFinished renderTaskFinished(finished);
   newTask.FinishedSignal().Connect(&application, renderTaskFinished);
 
-  DALI_TEST_CHECK(!newTask.GetRenderResult());
+  DALI_TEST_CHECK(!newTask.GetRenderResultBuffer());
 
   // Flush the queue and render.
   application.SendNotification();
@@ -6098,15 +6767,15 @@ int UtcDaliRenderTaskKeepRenderResult(void)
   application.Render();
   application.SendNotification();
   DALI_TEST_CHECK(finished);
-  DALI_TEST_CHECK(newTask.GetRenderResult());
+  DALI_TEST_CHECK(newTask.GetRenderResultBuffer());
 
   newTask.ClearRenderResult();
 
-  DALI_TEST_CHECK(newTask.GetRenderResult());
+  DALI_TEST_CHECK(newTask.GetRenderResultBuffer());
 
   application.SendNotification();
   application.Render();
-  DALI_TEST_CHECK(!newTask.GetRenderResult());
+  DALI_TEST_CHECK(!newTask.GetRenderResultBuffer());
 
   END_TEST;
 }
@@ -6167,14 +6836,6 @@ int UtcDaliRenderTaskGetRenderResultBuffer(void)
   // Repeated calls share the same object
   PixelBuffer pixelBuffer2 = newTask.GetRenderResultBuffer();
   DALI_TEST_CHECK(pixelBuffer == pixelBuffer2);
-
-  // The deprecated GetRenderResult() returns a copy of the result
-  PixelData pixelData = newTask.GetRenderResult();
-  DALI_TEST_CHECK(pixelData);
-  DALI_TEST_EQUALS(pixelData.GetWidth(), 10u, TEST_LOCATION);
-  Dali::Integration::PixelDataBuffer pixelDataBuffer = Dali::Integration::GetPixelDataBuffer(pixelData);
-  DALI_TEST_CHECK(pixelDataBuffer.buffer != pixelBuffer.GetBuffer());
-  DALI_TEST_EQUALS(pixelDataBuffer.bufferSize, pixelBuffer.GetBufferSize(), TEST_LOCATION);
 
   // ClearRenderResult() releases the RenderTask's reference only:
   // the application's handle stays valid

@@ -50,7 +50,6 @@
 #include <dali/public-api/common/dali-vector.h>
 #include <dali/public-api/common/insets.h>
 #include <dali/public-api/common/intrusive-ptr.h>
-#include <dali/public-api/common/open-hash-map-managed.h>
 #include <dali/public-api/common/platform-defines.h>
 #include <dali/public-api/common/shared-ptr.h>
 #include <dali/public-api/common/type-traits.h>
@@ -99,7 +98,6 @@
 #include <dali/public-api/math/vector2.h>
 #include <dali/public-api/math/vector3.h>
 #include <dali/public-api/math/vector4.h>
-#include <dali/public-api/math/viewport.h>
 
 #include <dali/public-api/object/any.h>
 #include <dali/public-api/object/base-handle.h>
@@ -142,7 +140,6 @@
 #include <dali/public-api/signals/connection-tracker.h>
 #include <dali/public-api/signals/dali-signal.h>
 #include <dali/public-api/signals/functor-delegate.h>
-#include <dali/public-api/signals/signal-connection-pool.h>
 #include <dali/public-api/signals/signal-slot-connections.h>
 #include <dali/public-api/signals/signal-slot-observers.h>
 #include <dali/public-api/signals/slot-delegate.h>

@@ -173,10 +173,10 @@ void RenderTask::SetSourceActor(Actor* actor)
     {
       SetSourceNodeMessage(GetEventThreadServices(), *GetRenderTaskSceneObject(), nullptr);
     }
-  }
 
-  // set the actor on exclusive container for hit testing
-  mRenderTaskList.SetExclusive(this, mExclusive);
+    // Update hit-test registration only while the task belongs to the list.
+    mRenderTaskList.UpdateExclusiveRegistration(this, mExclusive);
+  }
 
   if(mInternalCameraContext)
   {
@@ -200,10 +200,10 @@ void RenderTask::SetExclusive(bool exclusive)
   {
     mExclusive = exclusive;
 
-    mRenderTaskList.SetExclusive(this, exclusive);
-
     if(GetRenderTaskSceneObject())
     {
+      mRenderTaskList.UpdateExclusiveRegistration(this, exclusive);
+
       // scene object is being used in a separate thread; queue a message to set the value
       SetExclusiveMessage(GetEventThreadServices(), *GetRenderTaskSceneObject(), mExclusive);
     }
@@ -428,6 +428,10 @@ void RenderTask::SetScreenToFrameBufferMappingActor(Dali::Actor& mappingActor)
       GetImplementation(oldInputMappingActor).SetIsRenderTaskMappingActor(false);
     }
     mInputMappingActor.Reset();
+    if(GetRenderTaskSceneObject())
+    {
+      mRenderTaskList.UpdateExclusiveRegistration(this, mExclusive);
+    }
     return;
   }
 
@@ -439,6 +443,10 @@ void RenderTask::SetScreenToFrameBufferMappingActor(Dali::Actor& mappingActor)
 
   mInputMappingActor = WeakHandle<Dali::Actor>(mappingActor);
   GetImplementation(mappingActor).SetIsRenderTaskMappingActor(true);
+  if(GetRenderTaskSceneObject())
+  {
+    mRenderTaskList.UpdateExclusiveRegistration(this, mExclusive);
+  }
 }
 
 Dali::Actor RenderTask::GetScreenToFrameBufferMappingActor() const
@@ -478,6 +486,11 @@ void RenderTask::SetViewportGuideActor(Actor* actor)
       AddResetterMessage(updateManager, resetter1);
       AddResetterMessage(updateManager, resetter2);
     }
+
+    if(mFrameBuffer)
+    {
+      MarkFrameBufferUpdatedMessage(eventThreadServices, *GetRenderTaskSceneObject());
+    }
   }
 }
 
@@ -501,6 +514,11 @@ void RenderTask::ResetViewportGuideActor()
     auto                 viewportSizeProperty     = const_cast<SceneGraph::AnimatableProperty<Vector2>*>(&renderTask->mViewportSize);
     BakeMessage<Vector2>(eventThreadServices, *renderTask, *viewportPositionProperty, mViewportPosition);
     BakeMessage<Vector2>(eventThreadServices, *renderTask, *viewportSizeProperty, mViewportSize);
+
+    if(mFrameBuffer)
+    {
+      MarkFrameBufferUpdatedMessage(eventThreadServices, *GetRenderTaskSceneObject());
+    }
   }
 }
 
@@ -529,6 +547,11 @@ void RenderTask::SetViewportPosition(const Vector2& value)
     auto                 renderTask               = const_cast<SceneGraph::RenderTask*>(GetRenderTaskSceneObject());
     auto                 viewportPositionProperty = const_cast<SceneGraph::AnimatableProperty<Vector2>*>(&renderTask->mViewportPosition);
     BakeMessage<Vector2>(eventThreadServices, *renderTask, *viewportPositionProperty, mViewportPosition);
+
+    if(mFrameBuffer)
+    {
+      MarkFrameBufferUpdatedMessage(eventThreadServices, *GetRenderTaskSceneObject());
+    }
   }
 }
 
@@ -552,6 +575,11 @@ void RenderTask::SetViewportSize(const Vector2& value)
     auto                 renderTask           = const_cast<SceneGraph::RenderTask*>(GetRenderTaskSceneObject());
     auto                 viewportSizeProperty = const_cast<SceneGraph::AnimatableProperty<Vector2>*>(&renderTask->mViewportSize);
     BakeMessage<Vector2>(eventThreadServices, *renderTask, *viewportSizeProperty, mViewportSize);
+
+    if(mFrameBuffer)
+    {
+      MarkFrameBufferUpdatedMessage(eventThreadServices, *GetRenderTaskSceneObject());
+    }
   }
 }
 
@@ -632,6 +660,11 @@ void RenderTask::SetClearColor(const Vector4& color)
       auto                 renderTask          = const_cast<SceneGraph::RenderTask*>(GetRenderTaskSceneObject());
       auto                 clearColorProperty  = const_cast<SceneGraph::AnimatableProperty<Vector4>*>(&renderTask->mClearColor);
       BakeMessage<Vector4>(eventThreadServices, *renderTask, *clearColorProperty, mClearColor);
+
+      if(mFrameBuffer)
+      {
+        MarkFrameBufferUpdatedMessage(eventThreadServices, *GetRenderTaskSceneObject());
+      }
     }
   }
 }
@@ -967,16 +1000,6 @@ void RenderTask::ClearRenderResult()
   {
     mFrameBuffer->ClearRenderResult();
   }
-}
-
-Dali::PixelData RenderTask::GetRenderResult()
-{
-  Dali::PixelData pixelData;
-  if(mFrameBuffer)
-  {
-    pixelData = mFrameBuffer->GetRenderResult();
-  }
-  return pixelData;
 }
 
 Dali::PixelBuffer RenderTask::GetRenderResultBuffer()
