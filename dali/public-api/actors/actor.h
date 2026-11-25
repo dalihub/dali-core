@@ -549,6 +549,13 @@ public:
       COLOR_MULTIPLIER,
 
       /**
+       * @brief The color of an actor.
+       * @deprecated Use COLOR_MULTIPLIER instead.
+       * @SINCE_1_0.0
+       */
+      COLOR = COLOR_MULTIPLIER,
+
+      /**
        * @brief The red component of an actor's color multiplier.
        * @details Name "colorMultiplierRed", type Property::FLOAT, animatable / constraint-input
        * @SINCE_2_5.38
