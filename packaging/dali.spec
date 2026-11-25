@@ -53,7 +53,7 @@ Requires(post): /sbin/ldconfig
 Requires(postun): /sbin/ldconfig
 BuildRequires:  cmake
 BuildRequires:  pkgconfig
-BuildRequires:  gawk
+BuildRequires:  awk
 BuildRequires:  python3
 
 %if 0%{?tizen_version_major} >= 3
