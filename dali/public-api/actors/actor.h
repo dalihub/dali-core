@@ -607,6 +607,13 @@ public:
       WORLD_COLOR_MULTIPLIER,
 
       /**
+       * @brief The world color of an actor.
+       * @deprecated Use WORLD_COLOR_MULTIPLIER instead.
+       * @SINCE_1_0.0
+       */
+      WORLD_COLOR = WORLD_COLOR_MULTIPLIER,
+
+      /**
        * @brief The color mode of an actor.
        * @details Name "colorMode", type ColorMode (Property::INTEGER) or Property::STRING.
        * @SINCE_1_0.0
