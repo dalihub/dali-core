@@ -17,11 +17,15 @@
 // CLASS HEADER
 #include <dali/internal/update/rendering/scene-graph-renderer.h>
 
+// EXTERNAL INCLUDES
+#include <algorithm>
+
 // INTERNAL INCLUDES
 #include <dali/internal/common/blending-options.h>
 #include <dali/internal/common/internal-constants.h>
 #include <dali/internal/common/memory-pool-object-allocator.h>
 #include <dali/internal/common/owner-key-type.h>
+#include <dali/internal/event/common/property-input-impl.h>
 #include <dali/internal/render/data-providers/node-data-provider.h>
 #include <dali/internal/render/data-providers/render-data-provider.h>
 #include <dali/internal/render/renderers/render-geometry.h>
@@ -158,6 +162,7 @@ Renderer::Renderer()
   mTextureSet(nullptr),
   mShader(nullptr),
   mAttachedNode(nullptr),
+  mEffectiveScaleProperty(nullptr),
   mVisualProperties(nullptr),
   mDecoratedVisualCornerRadiusProperties(nullptr),
   mDecoratedVisualBorderlineProperties(nullptr),
@@ -843,16 +848,23 @@ void Renderer::ResetUpdated()
 
 Vector4 Renderer::GetVisualTransformedUpdateArea(const Vector4& originalUpdateArea) noexcept
 {
-  Vector4 updateArea = originalUpdateArea;
+  Vector4     updateArea     = originalUpdateArea;
+  const float effectiveScale = mEffectiveScaleProperty ? std::max(0.0f, mEffectiveScaleProperty->GetFloat()) : 1.0f;
   if(mVisualProperties)
   {
-    mVisualProperties->GetVisualTransformedUpdateArea(updateArea);
+    mVisualProperties->GetVisualTransformedUpdateArea(updateArea, effectiveScale);
   }
   if(mDecoratedVisualBorderlineProperties)
   {
-    mDecoratedVisualBorderlineProperties->GetVisualTransformedUpdateArea(updateArea);
+    mDecoratedVisualBorderlineProperties->GetVisualTransformedUpdateArea(updateArea, effectiveScale);
   }
   return AddUpdateAreaMargin(updateArea, mUpdateAreaMargin);
+}
+
+void Renderer::SetEffectiveScaleProperty(const PropertyBase* property)
+{
+  DALI_ASSERT_DEBUG(mVisualProperties && "Only VisualRenderer could set effective scale property!");
+  mEffectiveScaleProperty = property;
 }
 
 bool Renderer::IsObservingNodeDeactivated() const

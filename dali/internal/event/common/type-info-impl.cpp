@@ -459,6 +459,32 @@ std::string_view TypeInfo::GetPropertyName(Property::Index index) const
   return propertyName;
 }
 
+ConstString TypeInfo::GetPropertyNameConstString(Property::Index index) const
+{
+  if(mDefaultProperties && index < DEFAULT_PROPERTY_MAX_COUNT)
+  {
+    std::string_view name;
+    if(GetDefaultPropertyField(mDefaultProperties, mDefaultPropertyCount, index, &Dali::PropertyDetails::name, name))
+    {
+      return ConstString(name);
+    }
+  }
+  else
+  {
+    const auto& iter = mRegisteredProperties.Get(static_cast<std::uint32_t>(index));
+    if(iter != mRegisteredProperties.end())
+    {
+      return iter->second.name;
+    }
+  }
+
+  if(GetBaseType(mBaseType, mTypeRegistry, mBaseTypeName))
+  {
+    return mBaseType->GetPropertyNameConstString(index);
+  }
+  return {};
+}
+
 void TypeInfo::AddActionFunction(std::string actionName, Dali::TypeInfo::ActionFunction function)
 {
   if(DALI_UNLIKELY(nullptr == function))

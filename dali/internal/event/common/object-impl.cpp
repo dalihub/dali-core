@@ -227,6 +227,29 @@ std::string_view Object::GetPropertyName(Property::Index index) const
   return {};
 }
 
+ConstString Object::GetPropertyNameConstString(Property::Index index) const
+{
+  DALI_ASSERT_ALWAYS(index > Property::INVALID_INDEX && "Property index out of bounds");
+
+  if(index < MAX_PER_CLASS_PROPERTY_INDEX)
+  {
+    const TypeInfo* typeInfo = GetTypeInfo();
+    if(typeInfo)
+    {
+      return typeInfo->GetPropertyNameConstString(index);
+    }
+  }
+  else
+  {
+    CustomPropertyMetadata* custom = FindCustomProperty(index);
+    if(custom)
+    {
+      return custom->name;
+    }
+  }
+  return {};
+}
+
 Property::Index Object::GetPropertyIndex(KeyRef key) const
 {
   Property::Index index = Property::INVALID_INDEX;

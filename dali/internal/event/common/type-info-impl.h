@@ -132,6 +132,11 @@ public:
    */
   std::string_view GetPropertyName(Property::Index index) const;
 
+  /**
+   * Returns the interned property name for the given index, or an empty name.
+   */
+  ConstString GetPropertyNameConstString(Property::Index index) const;
+
   /*
    * Add an action function
    */

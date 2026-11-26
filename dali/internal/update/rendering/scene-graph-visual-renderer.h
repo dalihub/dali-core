@@ -81,8 +81,9 @@ public: // Public API
   /**
    * @brief Get the update area after visual properties applied.
    * @param[in, out] updateArea The original update area before apply the visual properties. Stored into this value after calculated
+   * @param[in] effectiveScale The scale applied to the decorated visual size.
    */
-  void GetVisualTransformedUpdateArea(Vector4& updateArea) noexcept;
+  void GetVisualTransformedUpdateArea(Vector4& updateArea, float effectiveScale) noexcept;
 
 public:
   /**
@@ -134,7 +135,8 @@ struct VisualProperties
     mExtraSize(Vector2::ZERO),
     mTransformOrigin(Vector2::ZERO),
     mTransformPivot(Vector2::ZERO),
-    mTransformOffsetSizeMode(Vector4::ZERO)
+    mTransformOffsetSizeMode(Vector4::ZERO),
+    mEffectiveScaleEnabled(1.0f)
   {
   }
 
@@ -146,8 +148,9 @@ public: // Public API
   /**
    * @brief Get the update area after visual properties applied.
    * @param[in, out] updateArea The original update area before apply the visual properties. Stored into this value after calculated
+   * @param[in] effectiveScale The scale read from the attached node, or 1.0 if unavailable.
    */
-  void GetVisualTransformedUpdateArea(Vector4& updateArea) noexcept;
+  void GetVisualTransformedUpdateArea(Vector4& updateArea, float effectiveScale) noexcept;
 
 public:
   /**
@@ -171,7 +174,9 @@ public:
       coefXA(Vector2::ZERO),
       coefXB(Vector2::ZERO),
       coefCA(Vector2::ZERO),
-      coefCB(Vector2::ZERO)
+      coefCB(Vector2::ZERO),
+      coefCC(Vector2::ZERO),
+      coefCD(Vector2::ZERO)
     {
     }
 
@@ -181,6 +186,8 @@ public:
     Vector2 coefXB;
     Vector2 coefCA;
     Vector2 coefCB;
+    Vector2 coefCC;
+    Vector2 coefCD;
   };
 
 public: // Default properties
@@ -196,6 +203,7 @@ public: // Default properties
   PROPERTY_WRAPPER(mTransformPivot, VisualRendererProperty, Vector4, mTransformOffsetSizeMode);
 
   // Properties that don't give any effort to coefficient.
+  AnimatableProperty<float> mEffectiveScaleEnabled;
 };
 } // namespace VisualRenderer
 } //namespace DALI_NAMESPACE::Internal::SceneGraph

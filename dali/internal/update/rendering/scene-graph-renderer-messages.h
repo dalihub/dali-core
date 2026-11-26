@@ -358,6 +358,14 @@ inline void SetVisualPropertiesMessage(EventThreadServices& eventThreadServices,
   new(slot) LocalType(&renderer, &Renderer::SetVisualProperties, visualProperties);
 }
 
+inline void SetEffectiveScalePropertyMessage(EventThreadServices& eventThreadServices, const Renderer& renderer, const PropertyBase* property)
+{
+  using LocalType = MessageValue1<Renderer, const PropertyBase*>;
+
+  uint32_t* slot = eventThreadServices.ReserveMessageSlot(sizeof(LocalType));
+  new(slot) LocalType(&renderer, &Renderer::SetEffectiveScaleProperty, property);
+}
+
 inline void SetDecoratedVisualCornerRadiusPropertiesMessage(EventThreadServices& eventThreadServices, const Renderer& renderer, OwnerPointer<VisualRenderer::DecoratedVisualCornerRadiusProperties>& decoratedVisualCornerRadiusProperties)
 {
   using LocalType = MessageValue1<Renderer, OwnerPointer<VisualRenderer::DecoratedVisualCornerRadiusProperties>>;

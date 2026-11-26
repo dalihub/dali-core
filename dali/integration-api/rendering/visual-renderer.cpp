@@ -31,6 +31,11 @@ VisualRenderer VisualRenderer::New(Geometry& geometry, Shader& shader)
   return VisualRenderer(renderer.Get());
 }
 
+void VisualRenderer::SetEffectiveScalePropertyIndex(Dali::Property::Index index, const Dali::String& name)
+{
+  Internal::VisualRenderer::SetEffectiveScalePropertyIndex(index, name);
+}
+
 VisualRenderer::VisualRenderer() = default;
 
 VisualRenderer::~VisualRenderer() = default;

@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <dali/internal/event/actors/actor-impl.h>
 #include <dali/internal/event/actors/actor-renderer-container.h>
 #include <dali/internal/event/rendering/renderer-impl.h>
 #include <dali/internal/update/manager/update-manager.h>
@@ -25,7 +26,7 @@ RendererContainer::RendererContainer(EventThreadServices& eventThreadServices, b
 {
 }
 
-uint32_t RendererContainer::Add(const SceneGraph::Node& node, Renderer& renderer, bool blending, Dali::BlendEquation::Type blendEquation)
+uint32_t RendererContainer::Add(const Actor& actor, Renderer& renderer, bool blending, Dali::BlendEquation::Type blendEquation)
 {
   if(blending)
   {
@@ -46,6 +47,9 @@ uint32_t RendererContainer::Add(const SceneGraph::Node& node, Renderer& renderer
   RendererPtr rendererPtr = RendererPtr(&renderer);
   mRenderers.push_back(rendererPtr);
 
+  renderer.ActorAttached(actor);
+
+  const auto& node = actor.GetNode();
   if(mIsCache)
   {
     AttachCacheRendererMessage(GetEventThreadServices().GetUpdateManager(), node, renderer.GetRendererSceneObject());
@@ -58,13 +62,17 @@ uint32_t RendererContainer::Add(const SceneGraph::Node& node, Renderer& renderer
   return index;
 }
 
-void RendererContainer::Remove(const SceneGraph::Node& node, Renderer& renderer)
+void RendererContainer::Remove(const Actor& actor, Renderer& renderer)
 {
+  const auto& node = actor.GetNode();
+
   auto end = mRenderers.end();
   for(auto iter = mRenderers.begin(); iter != end; ++iter)
   {
     if((*iter).Get() == &renderer)
     {
+      renderer.ActorDetached(actor);
+
       mRenderers.erase(iter);
 
       if(mIsCache)
@@ -80,11 +88,15 @@ void RendererContainer::Remove(const SceneGraph::Node& node, Renderer& renderer)
   }
 }
 
-void RendererContainer::Remove(const SceneGraph::Node& node, uint32_t index)
+void RendererContainer::Remove(const Actor& actor, uint32_t index)
 {
   if(index < mRenderers.size())
   {
+    const auto& node = actor.GetNode();
+
     RendererPtr renderer = mRenderers[index];
+
+    renderer->ActorDetached(actor);
 
     if(mIsCache)
     {
@@ -99,12 +111,16 @@ void RendererContainer::Remove(const SceneGraph::Node& node, uint32_t index)
   }
 }
 
-void RendererContainer::RemoveAll(const SceneGraph::Node& node)
+void RendererContainer::RemoveAll(const Actor& actor)
 {
+  const auto& node = actor.GetNode();
+
   if(mIsCache)
   {
     for(auto&& renderer : mRenderers)
     {
+      renderer->ActorDetached(actor);
+
       DetachCacheRendererMessage(GetEventThreadServices().GetUpdateManager(), node, renderer->GetRendererSceneObject());
     }
   }
@@ -112,6 +128,8 @@ void RendererContainer::RemoveAll(const SceneGraph::Node& node)
   {
     for(auto&& renderer : mRenderers)
     {
+      renderer->ActorDetached(actor);
+
       DetachRendererMessage(GetEventThreadServices().GetUpdateManager(), node, renderer->GetRendererSceneObject());
     }
   }

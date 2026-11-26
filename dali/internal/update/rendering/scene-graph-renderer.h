@@ -605,6 +605,12 @@ public: // For VisualProperties
     return mVisualProperties;
   }
 
+public:
+  /**
+   * @brief Sets the attached node's animatable effective scale property, or nullptr to use 1.0.
+   */
+  void SetEffectiveScaleProperty(const PropertyBase* property);
+
 public: // For DecoratedVisualProperties
   /**
    * To be used only for 1st stage initialization in event thread.
@@ -678,6 +684,8 @@ private:
   Shader*             mShader;     ///< The shader this renderer uses. (Not owned)
 
   const Node* mAttachedNode{nullptr}; ///< Node attached to this visual renderer (not owned)
+
+  const PropertyBase* mEffectiveScaleProperty{nullptr}; ///< Animatable float property owned by the attached node, if present
 
   VisualRenderer::VisualProperties*                      mVisualProperties;                      ///< VisualProperties (optional/owned if flagged)
   VisualRenderer::DecoratedVisualCornerRadiusProperties* mDecoratedVisualCornerRadiusProperties; ///< DecoratedVisualCornerRadiusProperties (optional/owned if flagged)

@@ -50,6 +50,8 @@ public:
    */
   static VisualRendererPtr New();
 
+  static void SetEffectiveScalePropertyIndex(Property::Index index, const Dali::String& name);
+
   /**
    * @brief Get the scene graph object
    *
@@ -99,6 +101,16 @@ protected: // From Renderer
    */
   void OnShaderChanged() override;
 
+  /**
+   * @copydoc Dali::Internal::Renderer::OnActorAttached()
+   */
+  void OnActorAttached(const Actor& actor) override;
+
+  /**
+   * @copydoc Dali::Internal::Renderer::OnActorDetached()
+   */
+  void OnActorDetached(const Actor& actor) override;
+
 protected: // implementation
   /**
    * @brief Constructor.
@@ -117,12 +129,12 @@ protected: // implementation
 
 private:
   /**
-   * @brief Ensure to create visual properties and cache for control animatable properties.
-   *        Also, register visual transform uniforms so we can use it as uniform properties.
+   * @brief Ensure visual properties and their cache exist.
+   * @param[in] registerTransformUniforms Whether to map the transform properties as individual uniforms.
    *
    * @note Keep it as const so we can create animatable properties at GetSceneObjectAnimatableProperty() or GetSceneObjectInputProperty().
    */
-  void EnsureVisualPropertiesAndCache() const;
+  void EnsureVisualPropertiesAndCache(bool registerTransformUniforms = true) const;
 
 protected:
   /**
@@ -143,6 +155,7 @@ public:
     Vector2 mTransformOrigin{Vector2::ZERO};
     Vector2 mTransformPivot{Vector2::ZERO};
     Vector4 mTransformOffsetSizeMode{Vector4::ZERO};
+    bool    mEffectiveScaleEnabled{true};
   };
 
 private:
@@ -151,6 +164,7 @@ private:
   mutable SceneGraph::VisualRenderer::VisualProperties* mVisualProperties; ///< VisualProperties. Generated at first time of EnsureVisualPropertiesAndCache(). Not owned
 
   mutable bool mVisualPropertiesCreated : 1;
+  mutable bool mTransformUniformMappingsCreated : 1;
 };
 
 } // namespace Internal
