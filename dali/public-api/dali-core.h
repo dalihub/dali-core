@@ -116,6 +116,8 @@
 #include <dali/public-api/object/property-types.h>
 #include <dali/public-api/object/property-value.h>
 #include <dali/public-api/object/property.h>
+#include <dali/public-api/object/query-interface-types.h>
+#include <dali/public-api/object/query-interface.h>
 #include <dali/public-api/object/ref-object.h>
 #include <dali/public-api/object/type-info-id.h>
 #include <dali/public-api/object/weak-handle.h>
