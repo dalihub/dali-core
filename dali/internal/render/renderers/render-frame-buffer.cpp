@@ -192,6 +192,9 @@ void FrameBuffer::StoreRenderResult()
   mRenderedPixelBuffer                 = Dali::PixelBuffer(pixelBuffer.Get());
   mRenderResult                        = nullptr;
   mIsRenderResultRequested             = false;
+
+  // Rendering blends into the frame buffer with pre-multiplied colors, so the pixels read back from it hold them.
+  pixelBuffer->SetPreMultiplied(true);
 }
 
 // Called from Main thread.
