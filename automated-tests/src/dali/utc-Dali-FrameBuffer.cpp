@@ -559,6 +559,34 @@ int UtcDaliFrameBufferAttachColorTexture05(void)
   END_TEST;
 }
 
+int UtcDaliFrameBufferAttachColorTexturePreMultiplied(void)
+{
+  TestApplication application;
+  tet_infoline("A texture attached for color rendering is marked as pre-multiplied");
+
+  unsigned int width(64);
+  unsigned int height(64);
+
+  FrameBuffer frameBuffer = FrameBuffer::New(width, height, FrameBuffer::Attachment::NONE);
+  Texture     texture     = Texture::New(TextureType::TEXTURE_2D, Pixel::RGBA8888, width, height);
+  DALI_TEST_CHECK(!texture.IsAlphaPreMultiplied());
+  frameBuffer.AttachColorTexture(texture);
+  DALI_TEST_CHECK(texture.IsAlphaPreMultiplied());
+
+  tet_infoline("So is the color texture a frame buffer creates for itself");
+  FrameBuffer withColor = FrameBuffer::New(width, height, FrameBuffer::Attachment::COLOR);
+  DALI_TEST_CHECK(withColor.GetColorTexture().IsAlphaPreMultiplied());
+
+  tet_infoline("The flag describes mipmap level 0, so attaching another level leaves it");
+  FrameBuffer mipmapFrameBuffer = FrameBuffer::New(width, height, FrameBuffer::Attachment::NONE);
+  Texture     mipmapTexture     = Texture::New(TextureType::TEXTURE_2D, Pixel::RGBA8888, width * 2u, height * 2u);
+  mipmapFrameBuffer.AttachColorTexture(mipmapTexture, 1u, 0u);
+  DALI_TEST_EQUALS(DevelFrameBuffer::GetColorAttachmentCount(mipmapFrameBuffer), 1u, TEST_LOCATION);
+  DALI_TEST_CHECK(!mipmapTexture.IsAlphaPreMultiplied());
+
+  END_TEST;
+}
+
 int UtcDaliFrameBufferAttachDepthTexture01(void)
 {
   TestApplication application;

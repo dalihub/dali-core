@@ -166,6 +166,8 @@ public:
    * @param[in] texture The texture that will be used as output when rendering
    * @note The texture has to have same size as that of FrameBuffer
    * otherwise it won't be attached.
+   * @note The attached texture reports pre-multiplied alpha (Texture::IsAlphaPreMultiplied()),
+   * as rendering produces pre-multiplied colors.
    */
   void AttachColorTexture(Texture texture);
 
@@ -181,6 +183,8 @@ public:
    * @param[in] layer Indicates which layer of a cube map or array texture to attach. Unused for 2D textures
    * @note The mipmapped texture has to have same size as that of FrameBuffer
    * otherwise it won't be attached.
+   * @note A texture attached at mipmap level 0 reports pre-multiplied alpha
+   * (Texture::IsAlphaPreMultiplied()), as rendering produces pre-multiplied colors.
    */
   void AttachColorTexture(Texture texture, uint32_t mipmapLevel, uint32_t layer);
 
