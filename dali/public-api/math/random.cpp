@@ -19,8 +19,10 @@
 #include <dali/public-api/math/random.h>
 
 // EXTERNAL INCLUDES
-#include <cstdlib> // for srand() and rand()
+#include <atomic>
+#include <cstdint> // for uint32_t
 #include <ctime>   // for time(nullptr)
+#include <random>
 
 namespace DALI_NAMESPACE
 {
@@ -31,15 +33,10 @@ float Range(float f0, float f1)
   float minf = f0 < f1 ? f0 : f1;
   float maxf = f0 > f1 ? f0 : f1;
 
-  // Seed the C library generator once per process; the static initializer runs exactly once
-  static const bool seeded = []()
-  {
-    srand(static_cast<uint32_t>(time(nullptr)));
-    return true;
-  }();
-  (void)seeded;
+  static std::atomic<uint32_t> nextSeed(static_cast<uint32_t>(time(nullptr)));
+  thread_local std::mt19937    generator(nextSeed.fetch_add(1u, std::memory_order_relaxed));
 
-  int32_t randValue = rand();
+  uint32_t randValue = generator();
   return static_cast<float>(randValue & 0xfff) * (1.0f / 4095.0f) * (maxf - minf) + minf;
 }
 
