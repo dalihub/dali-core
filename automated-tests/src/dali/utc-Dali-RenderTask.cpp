@@ -6833,6 +6833,9 @@ int UtcDaliRenderTaskGetRenderResultBuffer(void)
   DALI_TEST_EQUALS(pixelBuffer.GetBufferSize(), 10u * 10u * 4u, TEST_LOCATION);
   DALI_TEST_CHECK(pixelBuffer.GetPixelFormat() == Pixel::RGBA8888);
 
+  // Rendered pixels are pre-multiplied, and the result says so
+  DALI_TEST_CHECK(pixelBuffer.IsAlphaPreMultiplied());
+
   // Repeated calls share the same object
   PixelBuffer pixelBuffer2 = newTask.GetRenderResultBuffer();
   DALI_TEST_CHECK(pixelBuffer == pixelBuffer2);

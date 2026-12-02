@@ -24,6 +24,7 @@
 #include <dali/devel-api/scripting/scripting.h>
 #include <dali/internal/common/owner-key-type.h>
 #include <dali/internal/common/owner-pointer.h>
+#include <dali/internal/event/actors/actor-impl.h>
 #include <dali/internal/event/common/property-helper.h> // DALI_PROPERTY_TABLE_BEGIN, DALI_PROPERTY, DALI_PROPERTY_TABLE_END
 #include <dali/internal/event/common/property-input-impl.h>
 #include <dali/internal/update/common/animatable-property-messages.h>
@@ -62,6 +63,7 @@ DALI_PROPERTY("transformOffsetXPolicy", FLOAT, true, false, false, Dali::VisualR
 DALI_PROPERTY("transformOffsetYPolicy", FLOAT, true, false, false, Dali::VisualRenderer::Property::TRANSFORM_OFFSET_Y_POLICY)
 DALI_PROPERTY("transformSizeWidthPolicy", FLOAT, true, false, false, Dali::VisualRenderer::Property::TRANSFORM_SIZE_WIDTH_POLICY)
 DALI_PROPERTY("transformSizeHeightPolicy", FLOAT, true, false, false, Dali::VisualRenderer::Property::TRANSFORM_SIZE_HEIGHT_POLICY)
+DALI_PROPERTY("visualTransformUseEffectiveScale", BOOLEAN, true, false, false, Dali::VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED) // TODO : Need to change the name of uniform if need
 DALI_PROPERTY_TABLE_END(Dali::VisualRenderer::Property::DEFAULT_VISUAL_RENDERER_PROPERTY_START_INDEX, VisualRendererDefaultProperties)
 
 // Property string to enumeration tables:
@@ -78,41 +80,42 @@ constexpr uint32_t DEFAULT_VISUAL_UNIFORM_BLOCK_COUNT = 1u;
 /**
  * Sets both the cached value of a property and sends a message to set the animatable property in the Update thread.
  * @tparam PropertyT The property type
+ * @tparam SceneGraphPropertyT The property type for scene graph object
  * @tparam componentIndex The component index of animatable property
  * @param eventThreadServices The event thread services
  * @param propertyValue The new property value given
  * @param cachedValue The local cached value of the property
  * @param animatableProperty The animatable property to set on the update-thread
  */
-template<typename PropertyT, uint32_t componentIndex = static_cast<uint32_t>(Property::INVALID_COMPONENT_INDEX)>
-void SetValue(EventThreadServices& eventThreadServices, const SceneGraph::PropertyOwner& propertyOwner, const Property::Value& propertyValue, PropertyT& cachedValue, const SceneGraph::AnimatableProperty<PropertyT>& animatableProperty)
+template<typename PropertyT, uint32_t componentIndex = static_cast<uint32_t>(Property::INVALID_COMPONENT_INDEX), typename SceneGraphPropertyT>
+void SetValue(EventThreadServices& eventThreadServices, const SceneGraph::PropertyOwner& propertyOwner, const Property::Value& propertyValue, PropertyT& cachedValue, const SceneGraph::AnimatableProperty<SceneGraphPropertyT>& animatableProperty)
 {
   if constexpr(componentIndex == 0 && (std::is_same_v<PropertyT, Dali::Vector2> || std::is_same_v<PropertyT, Dali::Vector3> || std::is_same_v<PropertyT, Dali::Vector4>))
   {
     if(propertyValue.Get(cachedValue.x))
     {
-      SetXComponentMessage<PropertyT>(eventThreadServices, propertyOwner, animatableProperty, cachedValue.x);
+      SetXComponentMessage<SceneGraphPropertyT>(eventThreadServices, propertyOwner, animatableProperty, static_cast<float>(cachedValue.x));
     }
   }
   else if constexpr(componentIndex == 1 && (std::is_same_v<PropertyT, Dali::Vector2> || std::is_same_v<PropertyT, Dali::Vector3> || std::is_same_v<PropertyT, Dali::Vector4>))
   {
     if(propertyValue.Get(cachedValue.y))
     {
-      SetYComponentMessage<PropertyT>(eventThreadServices, propertyOwner, animatableProperty, cachedValue.y);
+      SetYComponentMessage<SceneGraphPropertyT>(eventThreadServices, propertyOwner, animatableProperty, static_cast<float>(cachedValue.y));
     }
   }
   else if constexpr(componentIndex == 2 && (std::is_same_v<PropertyT, Dali::Vector3> || std::is_same_v<PropertyT, Dali::Vector4>))
   {
     if(propertyValue.Get(cachedValue.z))
     {
-      SetZComponentMessage<PropertyT>(eventThreadServices, propertyOwner, animatableProperty, cachedValue.z);
+      SetZComponentMessage<SceneGraphPropertyT>(eventThreadServices, propertyOwner, animatableProperty, static_cast<float>(cachedValue.z));
     }
   }
   else if constexpr(componentIndex == 3 && (std::is_same_v<PropertyT, Dali::Vector4>))
   {
     if(propertyValue.Get(cachedValue.w))
     {
-      SetWComponentMessage<PropertyT>(eventThreadServices, propertyOwner, animatableProperty, cachedValue.w);
+      SetWComponentMessage<SceneGraphPropertyT>(eventThreadServices, propertyOwner, animatableProperty, static_cast<float>(cachedValue.w));
     }
   }
   else
@@ -120,7 +123,7 @@ void SetValue(EventThreadServices& eventThreadServices, const SceneGraph::Proper
     static_assert(componentIndex == static_cast<uint32_t>(Property::INVALID_COMPONENT_INDEX));
     if(propertyValue.Get(cachedValue))
     {
-      BakeMessage<PropertyT>(eventThreadServices, propertyOwner, animatableProperty, cachedValue);
+      BakeMessage<SceneGraphPropertyT>(eventThreadServices, propertyOwner, animatableProperty, static_cast<SceneGraphPropertyT>(cachedValue));
     }
   }
 }
@@ -135,8 +138,12 @@ inline constexpr bool IsVisualPropertyIndex(Property::Index index)
 {
   return IsAnimatableVisualPropertyIndex(index) ||
          ((index >= Dali::VisualRenderer::Property::TRANSFORM_ORIGIN) &&
-          (index <= Dali::VisualRenderer::Property::TRANSFORM_SIZE_HEIGHT_POLICY));
+          (index <= Dali::VisualRenderer::Property::TRANSFORM_SIZE_HEIGHT_POLICY)) ||
+         (index == Dali::VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED);
 }
+
+Property::Index gEffectiveScalePropertyIndex = Property::INVALID_INDEX;
+ConstString     gEffectiveScalePropertyName;
 
 VisualRenderer::VisualPropertyCache gDummyVisualPropertyCache; // dummy cache for get default variables.
 
@@ -162,11 +169,22 @@ VisualRendererPtr VisualRenderer::New()
   return rendererPtr;
 }
 
+void VisualRenderer::SetEffectiveScalePropertyIndex(Property::Index index, const Dali::String& name)
+{
+  DALI_ASSERT_ALWAYS(index != Property::INVALID_INDEX);
+  DALI_ASSERT_ALWAYS(!name.Empty());
+  DALI_ASSERT_ALWAYS(gEffectiveScalePropertyIndex == Property::INVALID_INDEX || gEffectiveScalePropertyIndex == index);
+  DALI_ASSERT_ALWAYS(gEffectiveScalePropertyIndex == Property::INVALID_INDEX || gEffectiveScalePropertyName == ConstString(name));
+  gEffectiveScalePropertyIndex = index;
+  gEffectiveScalePropertyName  = ConstString(name);
+}
+
 VisualRenderer::VisualRenderer(const SceneGraph::Renderer* sceneObject)
 : Renderer(sceneObject),
   mPropertyCache(&gDummyVisualPropertyCache),
   mVisualProperties(nullptr),
-  mVisualPropertiesCreated(false)
+  mVisualPropertiesCreated(false),
+  mTransformUniformMappingsCreated(false)
 {
 }
 
@@ -195,7 +213,7 @@ void VisualRenderer::SetDefaultProperty(Property::Index        index,
   {
     if(IsVisualPropertyIndex(index))
     {
-      EnsureVisualPropertiesAndCache();
+      EnsureVisualPropertiesAndCache(index != Dali::VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED);
     }
 
     switch(index)
@@ -305,6 +323,12 @@ void VisualRenderer::SetDefaultProperty(Property::Index        index,
         SetValue<Vector4, 3>(GetEventThreadServices(), *mUpdateObject, propertyValue, mPropertyCache->mTransformOffsetSizeMode, mVisualProperties->mTransformOffsetSizeMode);
         break;
       }
+
+      case Dali::VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED:
+      {
+        SetValue(GetEventThreadServices(), *mUpdateObject, propertyValue, mPropertyCache->mEffectiveScaleEnabled, mVisualProperties->mEffectiveScaleEnabled);
+        break;
+      }
     }
   }
 }
@@ -393,6 +417,11 @@ Property::Value VisualRenderer::GetDefaultProperty(Property::Index index) const
       {
         const uint32_t componentIndex = static_cast<uint32_t>(index) - static_cast<uint32_t>(Dali::VisualRenderer::Property::TRANSFORM_OFFSET_X_POLICY);
         value                         = mPropertyCache->mTransformOffsetSizeMode[componentIndex];
+        break;
+      }
+      case Dali::VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED:
+      {
+        value = mPropertyCache->mEffectiveScaleEnabled;
         break;
       }
       default:
@@ -575,6 +604,18 @@ Property::Value VisualRenderer::GetDefaultPropertyCurrentValue(Property::Index i
         }
         break;
       }
+      case Dali::VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED:
+      {
+        if(mVisualProperties)
+        {
+          value = static_cast<bool>(mVisualProperties->mEffectiveScaleEnabled.Get() > 0.5f);
+        }
+        else
+        {
+          value = mPropertyCache->mEffectiveScaleEnabled;
+        }
+        break;
+      }
     }
   }
   return value;
@@ -736,6 +777,10 @@ const PropertyInputImpl* VisualRenderer::GetSceneObjectInputProperty(Property::I
   {
     EnsureVisualPropertiesAndCache();
   }
+  if(index == Dali::VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED)
+  {
+    EnsureVisualPropertiesAndCache(false);
+  }
 
   switch(index)
   {
@@ -758,6 +803,10 @@ const PropertyInputImpl* VisualRenderer::GetSceneObjectInputProperty(Property::I
     case Dali::VisualRenderer::Property::TRANSFORM_SIZE_HEIGHT_POLICY:
     {
       return &mVisualProperties->mTransformOffsetSizeMode;
+    }
+    case Dali::VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED:
+    {
+      return &mVisualProperties->mEffectiveScaleEnabled;
     }
     default:
     {
@@ -822,21 +871,39 @@ int32_t VisualRenderer::GetPropertyComponentIndex(Property::Index index) const
 
 void VisualRenderer::OnShaderChanged()
 {
-  if(DALI_UNLIKELY(!mVisualPropertiesCreated && mShader && mShader->GetConnectedUniformBlockCount() != DEFAULT_VISUAL_UNIFORM_BLOCK_COUNT))
+  if(DALI_UNLIKELY(!mTransformUniformMappingsCreated && mShader && mShader->GetConnectedUniformBlockCount() != DEFAULT_VISUAL_UNIFORM_BLOCK_COUNT))
   {
     // If we don't use shared uniform block, we should register uniforms.
     EnsureVisualPropertiesAndCache();
   }
 }
 
-void VisualRenderer::EnsureVisualPropertiesAndCache() const
+void VisualRenderer::OnActorAttached(const Actor& actor)
+{
+  const SceneGraph::PropertyBase* property = nullptr;
+  if(gEffectiveScalePropertyIndex != Property::INVALID_INDEX &&
+     actor.IsPropertyAnimatable(gEffectiveScalePropertyIndex) &&
+     actor.GetPropertyNameConstString(gEffectiveScalePropertyIndex) == gEffectiveScalePropertyName)
+  {
+    property = actor.GetSceneObjectAnimatableProperty(gEffectiveScalePropertyIndex);
+  }
+  if(property && property->GetType() != Property::FLOAT)
+  {
+    property = nullptr;
+  }
+  SceneGraph::SetEffectiveScalePropertyMessage(GetEventThreadServices(), GetVisualRendererSceneObject(), property);
+}
+
+void VisualRenderer::OnActorDetached(const Actor& /*actor*/)
+{
+  SceneGraph::SetEffectiveScalePropertyMessage(GetEventThreadServices(), GetVisualRendererSceneObject(), nullptr);
+}
+
+void VisualRenderer::EnsureVisualPropertiesAndCache(bool registerTransformUniforms) const
 {
   if(DALI_UNLIKELY(!mVisualPropertiesCreated))
   {
     EventThreadServices& eventThreadServices = const_cast<EventThreadServices&>(GetEventThreadServices());
-    // Mark as we will not use shared uniform block.
-    // TODO : Currently, we ignore whole shared uniform blocks. We should specify the name of UBO in future.
-    EnableSharedUniformBlockMessage(eventThreadServices, GetRendererSceneObject(), false);
 
     if(DALI_LIKELY(mVisualProperties == nullptr))
     {
@@ -851,6 +918,18 @@ void VisualRenderer::EnsureVisualPropertiesAndCache() const
     }
 
     mVisualPropertiesCreated = true;
+
+    AddUniformMapping(Dali::VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED, ConstString("visualTransformUseEffectiveScale"));
+  }
+
+  if(registerTransformUniforms && !mTransformUniformMappingsCreated)
+  {
+    EventThreadServices& eventThreadServices = const_cast<EventThreadServices&>(GetEventThreadServices());
+    // Mark as we will not use shared uniform block.
+    // TODO : Currently, we ignore whole shared uniform blocks. We should specify the name of UBO in future.
+    EnableSharedUniformBlockMessage(eventThreadServices, GetRendererSceneObject(), false);
+
+    mTransformUniformMappingsCreated = true;
 
     AddUniformMapping(Dali::VisualRenderer::Property::TRANSFORM_OFFSET, ConstString("offset"));
     AddUniformMapping(Dali::VisualRenderer::Property::TRANSFORM_SIZE, ConstString("size"));

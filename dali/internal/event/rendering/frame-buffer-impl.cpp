@@ -87,6 +87,13 @@ void FrameBuffer::AttachColorTexture(TexturePtr texture, uint32_t mipmapLevel, u
     mColor[mColorAttachmentCount] = texture;
     ++mColorAttachmentCount;
 
+    if(mipmapLevel == 0u)
+    {
+      // Rendering blends into the frame buffer with pre-multiplied colors, so the texture will hold them.
+      // The flag describes mipmap level 0, as it does for an upload.
+      texture->SetAlphaPreMultiplied(true);
+    }
+
     Render::AttachColorTextureMessage(GetEventThreadServices(), *mRenderObject, texture->GetRenderTextureKey(), mipmapLevel, layer);
   }
 }

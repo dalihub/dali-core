@@ -244,6 +244,20 @@ public: // Default property extensions from Object
    */
   void TerminateRenderCallback();
 
+  /**
+   * @brief The actor attach this renderer.
+   *
+   * @param[in] actor The attached actor
+   */
+  void ActorAttached(const Actor& actor);
+
+  /**
+   * @brief The actor detach this renderer.
+   *
+   * @param[in] actor The detached actor
+   */
+  void ActorDetached(const Actor& actor);
+
 protected: // implementation
   /**
    * @brief Constructor.
@@ -261,6 +275,22 @@ protected: // implementation
    * @brief Deliever to Subclass of Renderer that shader was changed.
    */
   virtual void OnShaderChanged()
+  {
+    // Do nothing for standard renderer.
+  }
+
+  /**
+   * @brief Deliever to Subclass of Renderer that attached to the actor.
+   */
+  virtual void OnActorAttached(const Actor&)
+  {
+    // Do nothing for standard renderer.
+  }
+
+  /**
+   * @brief Deliever to Subclass of Renderer that detached from the actor.
+   */
+  virtual void OnActorDetached(const Actor&)
   {
     // Do nothing for standard renderer.
   }

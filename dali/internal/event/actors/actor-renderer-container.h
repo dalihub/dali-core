@@ -27,11 +27,6 @@ namespace DALI_NAMESPACE::Internal
 using RendererPtr = IntrusivePtr<Renderer>;
 class Renderer;
 
-namespace SceneGraph
-{
-class Node;
-}
-
 /**
  * Class to contain an actor's renderers.
  * Enables actor to set the blending for all renderers at once.
@@ -49,32 +44,32 @@ public:
 
   /**
    * Add a renderer to this actor & actor's node, with blending applied if necessary.
-   * @param[in] node The node to add this renderer's scene graph object to
+   * @param[in] actor The actor to add this renderer's scene graph object to
    * @param[in] renderer the renderer to add
    * @param[in] blending If blending equation should be applied to this renderer
    * @param[in] blendEquation The current blending equation
    */
-  uint32_t Add(const SceneGraph::Node& node, Renderer& renderer, bool blending, Dali::BlendEquation::Type blendEquation);
+  uint32_t Add(const Actor& actor, Renderer& renderer, bool blending, Dali::BlendEquation::Type blendEquation);
 
   /**
    * Remove the renderer, if present
-   * @param[in] node The node to remove this renderer's scene graph object from
+   * @param[in] actor The actor to remove this renderer's scene graph object from
    * @param[in] renderer The renderer to remove
    */
-  void Remove(const SceneGraph::Node& node, Renderer& renderer);
+  void Remove(const Actor& actor, Renderer& renderer);
 
   /**
    * Remove the renderer at given index
-   * @param[in] node The node to remove this renderer's scene graph object from
+   * @param[in] actor The actor to remove this renderer's scene graph object from
    * @param[in] index The index of the renderer to remove
    */
-  void Remove(const SceneGraph::Node& node, uint32_t index);
+  void Remove(const Actor& actor, uint32_t index);
 
   /**
    * Remove all renderers
-   * @param[in] node The node to remove these renderer's scene graph object from
+   * @param[in] actor The actor to remove these renderer's scene graph object from
    */
-  void RemoveAll(const SceneGraph::Node& node);
+  void RemoveAll(const Actor& actor);
 
   /**
    * Return the number of renderers
