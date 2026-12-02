@@ -115,7 +115,7 @@ public:
      * @param[in] function The function to call
      */
     Function(void (*function)(P&, const PropertyInputContainer&))
-    : CallbackBase(reinterpret_cast<CallbackBase::StaticFunction>(function)),
+    : CallbackBase(Internal::CallbackUtils::CallbackFunctionCast<CallbackBase::StaticFunction>(function)),
       mCopyConstructorDispatcher(NULL)
     {
     }
@@ -136,9 +136,9 @@ public:
     Function(const T& object)
     : CallbackBase(reinterpret_cast<void*>(new T(object)), // copy the object
                    nullptr,                                // uses operator() instead of member function
-                   reinterpret_cast<CallbackBase::Dispatcher>(reinterpret_cast<void (*)()>(&FunctorDispatcher2<T, P&, const PropertyInputContainer&>::Dispatch)),
-                   reinterpret_cast<CallbackBase::Destructor>(&Destroyer<T>::Delete)),
-      mCopyConstructorDispatcher(reinterpret_cast<CopyConstructorDispatcher>(&ObjectCopyConstructorDispatcher<T>::Copy))
+                   Internal::CallbackUtils::CallbackFunctionCast<CallbackBase::Dispatcher>(&FunctorDispatcher2<T, P&, const PropertyInputContainer&>::Dispatch),
+                   Internal::CallbackUtils::CallbackFunctionCast<CallbackBase::Destructor>(&Destroyer<T>::Delete)),
+      mCopyConstructorDispatcher(&ObjectCopyConstructorDispatcher<T>::Copy)
     {
     }
 
@@ -158,10 +158,10 @@ public:
     template<class T>
     Function(const T& object, void (T::*memberFunction)(P&, const PropertyInputContainer&))
     : CallbackBase(reinterpret_cast<void*>(new T(object)), // copy the object
-                   Internal::CallbackUtils::MemberFunctionCast<CallbackBase::MemberFunction>(memberFunction),
-                   reinterpret_cast<CallbackBase::Dispatcher>(reinterpret_cast<void (*)()>(&Dispatcher2<T, P&, const PropertyInputContainer&>::Dispatch)),
-                   reinterpret_cast<CallbackBase::Destructor>(&Destroyer<T>::Delete)),
-      mCopyConstructorDispatcher(reinterpret_cast<CopyConstructorDispatcher>(&ObjectCopyConstructorDispatcher<T>::Copy))
+                   Internal::CallbackUtils::CallbackFunctionCast<CallbackBase::MemberFunction>(memberFunction),
+                   Internal::CallbackUtils::CallbackFunctionCast<CallbackBase::Dispatcher>(&Dispatcher2<T, P&, const PropertyInputContainer&>::Dispatch),
+                   Internal::CallbackUtils::CallbackFunctionCast<CallbackBase::Destructor>(&Destroyer<T>::Delete)),
+      mCopyConstructorDispatcher(&ObjectCopyConstructorDispatcher<T>::Copy)
     {
     }
 
@@ -203,7 +203,7 @@ public:
      * @brief Used to call the function to copy the stored object.
      * @SINCE_1_0.0
      */
-    using CopyConstructorDispatcher = UndefinedClass* (*)(UndefinedClass*);
+    using CopyConstructorDispatcher = UndefinedClass* (*)(const UndefinedClass*);
 
     /**
      * @brief Copies the actual object in Constraint::Function.
