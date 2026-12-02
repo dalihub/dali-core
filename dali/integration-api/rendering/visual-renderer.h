@@ -19,6 +19,7 @@
  */
 
 // INTERNAL INCLUDES
+#include <dali/public-api/common/dali-string.h>
 #include <dali/public-api/rendering/renderer.h>
 
 namespace DALI_NAMESPACE
@@ -230,6 +231,14 @@ public:
        * @SINCE_2_5.22
        */
       TRANSFORM_SIZE_HEIGHT_POLICY,
+
+      /**
+       * @brief Whether effective scale applies to absolute TRANSFORM_OFFSET, TRANSFORM_SIZE.
+       * @todo For now, this property change EXTRA_SIZE too. But looks not a common behavior. Will remove this logic after caller code fixed.
+       * @details Name "visualTransformUseEffectiveScale", type Property::BOOLEAN. The stored property values are unchanged.
+       * @SINCE_3_0.3
+       */
+      VISUAL_EFFECTIVE_SCALE_ENABLED,
     };
   };
 
@@ -242,6 +251,15 @@ public:
    * @return A handle to the Renderer
    */
   static VisualRenderer New(Geometry& geometry, Shader& shader);
+
+  /**
+   * @brief Sets the index and name of an animatable float property on the attached Actor used for effective scale.
+   * @param[in] index The property index
+   * @param[in] name The property name
+   * @note Call once before attaching visual renderers. Actors without this property use a scale of 1.0.
+   * @SINCE_3_0.3
+   */
+  static void SetEffectiveScalePropertyIndex(Dali::Property::Index index, const Dali::String& name);
 
   /**
    * @brief Default constructor, creates an empty handle

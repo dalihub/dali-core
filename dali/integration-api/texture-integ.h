@@ -27,6 +27,12 @@
 namespace DALI_NAMESPACE::Integration
 {
 /**
+ * @brief Whether texture GPU memory profiling was enabled at first use.
+ * @return True if profiling is enabled, false otherwise. The environment variable overrides the build default.
+ */
+DALI_CORE_API bool IsGpuMemoryProfileEnabled();
+
+/**
  * @brief Create new Dali::Texture with resourceId that Graphics::Controller can use.
  *
  * @param[in] type The type of the texture
@@ -70,8 +76,8 @@ DALI_CORE_API void SetTexturePixelFormat(Dali::Texture texture, Dali::Pixel::For
 
 /**
  * @brief Set whether the colors of texture have been multiplied by the alpha value.
- * For textures whose content is produced without Upload(), such as resource id textures
- * or frame buffer attachments. @see Dali::Texture::IsAlphaPreMultiplied()
+ * For textures whose content is produced without Upload(), such as resource id textures.
+ * @see Dali::Texture::IsAlphaPreMultiplied()
  *
  * @param[in,out] texture The texture to mark
  * @param[in] preMultiplied True if the texture holds pre-multiplied colors

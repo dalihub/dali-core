@@ -91,6 +91,11 @@ public:
    * should change this value to the desired one. The PropertyInputContainer is a const reference to the property inputs
    * added to the Constraint in the order they were added via AddSource().
    *
+   * @note Applications instantiate this template inline through Constraint::New(), so its
+   * layout is compiled into application binaries and the library reads it back. DALI_INTERNAL
+   * does not change that: it only affects exported symbols, and a template has none.
+   * See the WARNING on the data member below.
+   *
    * @SINCE_1_0.0
    * @tparam P The property type to constrain
    */
@@ -110,7 +115,7 @@ public:
      * @param[in] function The function to call
      */
     Function(void (*function)(P&, const PropertyInputContainer&))
-    : CallbackBase(reinterpret_cast<CallbackBase::StaticFunction>(function)),
+    : CallbackBase(Internal::CallbackUtils::CallbackFunctionCast<CallbackBase::StaticFunction>(function)),
       mCopyConstructorDispatcher(NULL)
     {
     }
@@ -131,9 +136,9 @@ public:
     Function(const T& object)
     : CallbackBase(reinterpret_cast<void*>(new T(object)), // copy the object
                    nullptr,                                // uses operator() instead of member function
-                   reinterpret_cast<CallbackBase::Dispatcher>(reinterpret_cast<void (*)()>(&FunctorDispatcher2<T, P&, const PropertyInputContainer&>::Dispatch)),
-                   reinterpret_cast<CallbackBase::Destructor>(&Destroyer<T>::Delete)),
-      mCopyConstructorDispatcher(reinterpret_cast<CopyConstructorDispatcher>(&ObjectCopyConstructorDispatcher<T>::Copy))
+                   Internal::CallbackUtils::CallbackFunctionCast<CallbackBase::Dispatcher>(&FunctorDispatcher2<T, P&, const PropertyInputContainer&>::Dispatch),
+                   Internal::CallbackUtils::CallbackFunctionCast<CallbackBase::Destructor>(&Destroyer<T>::Delete)),
+      mCopyConstructorDispatcher(&ObjectCopyConstructorDispatcher<T>::Copy)
     {
     }
 
@@ -153,10 +158,10 @@ public:
     template<class T>
     Function(const T& object, void (T::*memberFunction)(P&, const PropertyInputContainer&))
     : CallbackBase(reinterpret_cast<void*>(new T(object)), // copy the object
-                   Internal::CallbackUtils::MemberFunctionCast<CallbackBase::MemberFunction>(memberFunction),
-                   reinterpret_cast<CallbackBase::Dispatcher>(reinterpret_cast<void (*)()>(&Dispatcher2<T, P&, const PropertyInputContainer&>::Dispatch)),
-                   reinterpret_cast<CallbackBase::Destructor>(&Destroyer<T>::Delete)),
-      mCopyConstructorDispatcher(reinterpret_cast<CopyConstructorDispatcher>(&ObjectCopyConstructorDispatcher<T>::Copy))
+                   Internal::CallbackUtils::CallbackFunctionCast<CallbackBase::MemberFunction>(memberFunction),
+                   Internal::CallbackUtils::CallbackFunctionCast<CallbackBase::Dispatcher>(&Dispatcher2<T, P&, const PropertyInputContainer&>::Dispatch),
+                   Internal::CallbackUtils::CallbackFunctionCast<CallbackBase::Destructor>(&Destroyer<T>::Delete)),
+      mCopyConstructorDispatcher(&ObjectCopyConstructorDispatcher<T>::Copy)
     {
     }
 
@@ -198,7 +203,7 @@ public:
      * @brief Used to call the function to copy the stored object.
      * @SINCE_1_0.0
      */
-    using CopyConstructorDispatcher = UndefinedClass* (*)(UndefinedClass*);
+    using CopyConstructorDispatcher = UndefinedClass* (*)(const UndefinedClass*);
 
     /**
      * @brief Copies the actual object in Constraint::Function.
@@ -262,6 +267,12 @@ public:
 
     // Data
 
+    // ABI-frozen layout.
+    // WARNING: Do NOT add, reorder, or remove data members, and do NOT change
+    // what the constructors store. Constraint::New() constructs this object
+    // inline in application code; the library then reads it in Clone(),
+    // Execute() and delete at the offsets of ITS OWN header, so the two must
+    // agree. The CallbackBase part of the same layout is frozen in callback.h.
     CopyConstructorDispatcher mCopyConstructorDispatcher; ///< Function to call to copy the stored object
   };
 
@@ -307,8 +318,6 @@ public:
     // Stopped case due to some reason.
     OBJECT_DESTROYED = 300, ///< Object destroyed. Could never be applied again. @SINCE_2_5.7
   };
-
-  static const RemoveAction DEFAULT_REMOVE_ACTION; ///< BAKE @DEPRECATED_2_5.47
 
   /**
    * @brief Creates an uninitialized Constraint; this can be initialized with Constraint::New().

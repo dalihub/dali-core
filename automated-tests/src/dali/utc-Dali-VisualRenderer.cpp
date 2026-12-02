@@ -32,6 +32,9 @@
 #include <test-trace-call-stack.h>
 #include "test-graphics-command-buffer.h"
 
+// Keep this in sync with scene-graph-visual-renderer.cpp until extraSize always uses effectiveScale.
+#define EXTRA_SIZE_CHECK_EFFECTIVE_SCALE_ENABLED
+
 using namespace Dali;
 
 void visual_renderer_test_startup(void)
@@ -192,7 +195,7 @@ int UtcDaliVisualRendererDefaultProperties(void)
   Renderer        baseRenderer = Renderer::New(geometry, shader);
 
   DALI_TEST_EQUALS(baseRenderer.GetPropertyCount(), 33, TEST_LOCATION);
-  DALI_TEST_EQUALS(renderer.GetPropertyCount(), 33 + 20, TEST_LOCATION);
+  DALI_TEST_EQUALS(renderer.GetPropertyCount(), 33 + 21, TEST_LOCATION);
 
   TEST_RENDERER_PROPERTY(renderer, "transformOffset", Property::VECTOR2, true, true, true, VisualRenderer::Property::TRANSFORM_OFFSET, TEST_LOCATION);
   TEST_RENDERER_PROPERTY(renderer, "transformOffsetX", Property::FLOAT, true, true, true, VisualRenderer::Property::TRANSFORM_OFFSET_X, TEST_LOCATION);
@@ -214,6 +217,8 @@ int UtcDaliVisualRendererDefaultProperties(void)
   TEST_RENDERER_PROPERTY(renderer, "transformOffsetYPolicy", Property::FLOAT, true, false, false, VisualRenderer::Property::TRANSFORM_OFFSET_Y_POLICY, TEST_LOCATION);
   TEST_RENDERER_PROPERTY(renderer, "transformSizeWidthPolicy", Property::FLOAT, true, false, false, VisualRenderer::Property::TRANSFORM_SIZE_WIDTH_POLICY, TEST_LOCATION);
   TEST_RENDERER_PROPERTY(renderer, "transformSizeHeightPolicy", Property::FLOAT, true, false, false, VisualRenderer::Property::TRANSFORM_SIZE_HEIGHT_POLICY, TEST_LOCATION);
+  TEST_RENDERER_PROPERTY(renderer, "visualTransformUseEffectiveScale", Property::BOOLEAN, true, false, false, VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED, TEST_LOCATION);
+  DALI_TEST_EQUALS(renderer.GetPropertyIndex("viewEffectiveScale"), Property::INVALID_INDEX, TEST_LOCATION);
 
   // Get default variables for each properties.
   DALI_TEST_EQUALS(renderer.GetProperty<Vector2>(VisualRenderer::Property::TRANSFORM_OFFSET), Vector2::ZERO, TEST_LOCATION);
@@ -222,6 +227,7 @@ int UtcDaliVisualRendererDefaultProperties(void)
   DALI_TEST_EQUALS(renderer.GetProperty<Vector2>(VisualRenderer::Property::TRANSFORM_ORIGIN), Vector2::ZERO, TEST_LOCATION);
   DALI_TEST_EQUALS(renderer.GetProperty<Vector2>(VisualRenderer::Property::TRANSFORM_PIVOT), Vector2::ZERO, TEST_LOCATION);
   DALI_TEST_EQUALS(renderer.GetProperty<Vector4>(VisualRenderer::Property::TRANSFORM_OFFSET_SIZE_MODE), Vector4::ZERO, TEST_LOCATION);
+  DALI_TEST_EQUALS(renderer.GetProperty<bool>(VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED), true, TEST_LOCATION);
 
   DALI_TEST_EQUALS(renderer.GetCurrentProperty<Vector2>(VisualRenderer::Property::TRANSFORM_OFFSET), Vector2::ZERO, TEST_LOCATION);
   DALI_TEST_EQUALS(renderer.GetCurrentProperty<Vector2>(VisualRenderer::Property::TRANSFORM_SIZE), Vector2::ONE, TEST_LOCATION);
@@ -229,6 +235,7 @@ int UtcDaliVisualRendererDefaultProperties(void)
   DALI_TEST_EQUALS(renderer.GetCurrentProperty<Vector2>(VisualRenderer::Property::TRANSFORM_ORIGIN), Vector2::ZERO, TEST_LOCATION);
   DALI_TEST_EQUALS(renderer.GetCurrentProperty<Vector2>(VisualRenderer::Property::TRANSFORM_PIVOT), Vector2::ZERO, TEST_LOCATION);
   DALI_TEST_EQUALS(renderer.GetCurrentProperty<Vector4>(VisualRenderer::Property::TRANSFORM_OFFSET_SIZE_MODE), Vector4::ZERO, TEST_LOCATION);
+  DALI_TEST_EQUALS(renderer.GetCurrentProperty<bool>(VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED), true, TEST_LOCATION);
 
   // Componentwise
   DALI_TEST_EQUALS(renderer.GetProperty<float>(VisualRenderer::Property::TRANSFORM_OFFSET_X), 0.0f, TEST_LOCATION);
@@ -357,13 +364,14 @@ struct VisualProperties
 {
   VisualProperties() = default;
 
-  VisualProperties(Vector2 offset, Vector2 size, Vector2 extraSize, Vector2 origin, Vector2 pivot, Vector4 modes)
+  VisualProperties(Vector2 offset, Vector2 size, Vector2 extraSize, Vector2 origin, Vector2 pivot, Vector4 modes, bool effectiveScaleEnabled)
   : mTransformOffset(offset),
     mTransformSize(size),
     mExtraSize(extraSize),
     mTransformOrigin(origin),
     mTransformPivot(pivot),
-    mTransformOffsetSizeMode(modes)
+    mTransformOffsetSizeMode(modes),
+    mEffectiveScaleEnabled(effectiveScaleEnabled)
   {
   }
 
@@ -373,6 +381,7 @@ struct VisualProperties
   Vector2 mTransformOrigin{Vector2::ZERO};
   Vector2 mTransformPivot{Vector2::ZERO};
   Vector4 mTransformOffsetSizeMode{Vector2::ZERO};
+  bool    mEffectiveScaleEnabled{true};
 
   static VisualProperties GetPropsAt(float alpha, const VisualProperties& start, const VisualProperties& end)
   {
@@ -385,6 +394,7 @@ struct VisualProperties
     progress.mTransformOffsetSizeMode = end.mTransformOffsetSizeMode;
     progress.mTransformOrigin         = end.mTransformOrigin;
     progress.mTransformPivot          = end.mTransformPivot;
+    progress.mEffectiveScaleEnabled   = end.mEffectiveScaleEnabled;
     return progress;
   }
 };
@@ -397,7 +407,8 @@ void PrintVisualProperties(const VisualProperties& props, const std::string& pre
     "%*c origin:(%5.3f, %5.3f)\n"
     "%*c pivot:(%5.3f, %5.3f)\n"
     "%*c offsetSizeMode:(%5.3f, %5.3f, %5.3f, %5.3f)\n"
-    "%*c extraSize:(%5.3f, %5.3f)\n",
+    "%*c extraSize:(%5.3f, %5.3f)\n"
+    "%*c effectiveScaleEnabled:(%d)\n",
     prefix.c_str(),
     props.mTransformOffset.x,
     props.mTransformOffset.y,
@@ -422,7 +433,10 @@ void PrintVisualProperties(const VisualProperties& props, const std::string& pre
     prefix.length() + 1,
     ' ',
     props.mExtraSize.x,
-    props.mExtraSize.y);
+    props.mExtraSize.y,
+    prefix.length() + 1,
+    ' ',
+    props.mEffectiveScaleEnabled);
 }
 
 void SetVisualProperties(VisualRenderer renderer, VisualProperties props)
@@ -433,6 +447,7 @@ void SetVisualProperties(VisualRenderer renderer, VisualProperties props)
   renderer.SetProperty(VisualRenderer::Property::TRANSFORM_ORIGIN, props.mTransformOrigin);
   renderer.SetProperty(VisualRenderer::Property::TRANSFORM_PIVOT, props.mTransformPivot);
   renderer.SetProperty(VisualRenderer::Property::TRANSFORM_OFFSET_SIZE_MODE, props.mTransformOffsetSizeMode);
+  renderer.SetProperty(VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED, props.mEffectiveScaleEnabled);
 }
 
 void SetVisualPropertiesComponentWise(VisualRenderer renderer, VisualProperties props)
@@ -451,6 +466,7 @@ void SetVisualPropertiesComponentWise(VisualRenderer renderer, VisualProperties 
   renderer.SetProperty(VisualRenderer::Property::TRANSFORM_OFFSET_Y_POLICY, props.mTransformOffsetSizeMode.y);
   renderer.SetProperty(VisualRenderer::Property::TRANSFORM_SIZE_WIDTH_POLICY, props.mTransformOffsetSizeMode.z);
   renderer.SetProperty(VisualRenderer::Property::TRANSFORM_SIZE_HEIGHT_POLICY, props.mTransformOffsetSizeMode.w);
+  renderer.SetProperty(VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED, props.mEffectiveScaleEnabled);
 }
 
 void CheckEventVisualProperties(VisualRenderer renderer, VisualProperties expectedProps)
@@ -464,6 +480,7 @@ void CheckEventVisualProperties(VisualRenderer renderer, VisualProperties expect
   actualProps.mTransformOrigin         = renderer.GetProperty<Vector2>(VisualRenderer::Property::TRANSFORM_ORIGIN);
   actualProps.mTransformPivot          = renderer.GetProperty<Vector2>(VisualRenderer::Property::TRANSFORM_PIVOT);
   actualProps.mTransformOffsetSizeMode = renderer.GetProperty<Vector4>(VisualRenderer::Property::TRANSFORM_OFFSET_SIZE_MODE);
+  actualProps.mEffectiveScaleEnabled   = renderer.GetProperty<bool>(VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED);
 
   PrintVisualProperties(actualProps, "Actual event props");
 
@@ -473,6 +490,7 @@ void CheckEventVisualProperties(VisualRenderer renderer, VisualProperties expect
   DALI_TEST_EQUALS(actualProps.mTransformOrigin, expectedProps.mTransformOrigin, TEST_LOCATION);
   DALI_TEST_EQUALS(actualProps.mTransformPivot, expectedProps.mTransformPivot, TEST_LOCATION);
   DALI_TEST_EQUALS(actualProps.mTransformOffsetSizeMode, expectedProps.mTransformOffsetSizeMode, TEST_LOCATION);
+  DALI_TEST_EQUALS(actualProps.mEffectiveScaleEnabled, expectedProps.mEffectiveScaleEnabled, TEST_LOCATION);
 
   // Componentwise comparision
   DALI_TEST_EQUALS(renderer.GetProperty<float>(VisualRenderer::Property::TRANSFORM_OFFSET_X), expectedProps.mTransformOffset.x, TEST_LOCATION);
@@ -503,6 +521,7 @@ void CheckSceneGraphVisualProperties(VisualRenderer renderer, VisualProperties e
   actualProps.mTransformOrigin         = renderer.GetCurrentProperty<Vector2>(VisualRenderer::Property::TRANSFORM_ORIGIN);
   actualProps.mTransformPivot          = renderer.GetCurrentProperty<Vector2>(VisualRenderer::Property::TRANSFORM_PIVOT);
   actualProps.mTransformOffsetSizeMode = renderer.GetCurrentProperty<Vector4>(VisualRenderer::Property::TRANSFORM_OFFSET_SIZE_MODE);
+  actualProps.mEffectiveScaleEnabled   = renderer.GetCurrentProperty<bool>(VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED);
 
   PrintVisualProperties(actualProps, "Actual update props");
 
@@ -512,6 +531,7 @@ void CheckSceneGraphVisualProperties(VisualRenderer renderer, VisualProperties e
   DALI_TEST_EQUALS(actualProps.mTransformOrigin, expectedProps.mTransformOrigin, TEST_LOCATION);
   DALI_TEST_EQUALS(actualProps.mTransformPivot, expectedProps.mTransformPivot, TEST_LOCATION);
   DALI_TEST_EQUALS(actualProps.mTransformOffsetSizeMode, expectedProps.mTransformOffsetSizeMode, TEST_LOCATION);
+  DALI_TEST_EQUALS(actualProps.mEffectiveScaleEnabled, expectedProps.mEffectiveScaleEnabled, TEST_LOCATION);
 
   // Componentwise comparision
   DALI_TEST_EQUALS(renderer.GetCurrentProperty<float>(VisualRenderer::Property::TRANSFORM_OFFSET_X), expectedProps.mTransformOffset.x, TEST_LOCATION);
@@ -593,8 +613,8 @@ int UtcDaliVisualRendererAnimatedProperty03(void)
   actor.SetProperty(Actor::Property::SIZE, Vector2(400.0f, 400.0f));
   application.GetScene().Add(actor);
 
-  VisualProperties props{Vector2(10.f, 20.f), Vector2(200.f, 100.f), Vector2(0.0f, 10.0f), Vector2(0.5f, 0.5f), Vector2(0.5f, 0.5f), Vector4::ZERO};
-  VisualProperties targetProps{Vector2(40.f, 30.f), Vector2(100.f, 200.f), Vector2(20.0f, 0.0f), Vector2(0.5f, 0.5f), Vector2(0.5f, 0.5f), Vector4::ZERO};
+  VisualProperties props{Vector2(10.f, 20.f), Vector2(200.f, 100.f), Vector2(0.0f, 10.0f), Vector2(0.5f, 0.5f), Vector2(0.5f, 0.5f), Vector4::ZERO, false};
+  VisualProperties targetProps{Vector2(40.f, 30.f), Vector2(100.f, 200.f), Vector2(20.0f, 0.0f), Vector2(0.5f, 0.5f), Vector2(0.5f, 0.5f), Vector4::ZERO, false};
 
   SetVisualProperties(renderer, props);
   CheckEventVisualProperties(renderer, props);
@@ -913,7 +933,8 @@ int UtcDaliVisualRendererAnimatedProperty09(void)
                                           {"origin", Property::VECTOR2},
                                           {"pivot", Property::VECTOR2},
                                           {"offsetSizeMode", Property::VECTOR4},
-                                          {"extraSize", Property::VECTOR2}};
+                                          {"extraSize", Property::VECTOR2},
+                                          {"visualTransformUseEffectiveScale", Property::FLOAT}};
 
   application.GetGraphicsController().AddCustomUniforms(customUniforms);
 
@@ -926,8 +947,8 @@ int UtcDaliVisualRendererAnimatedProperty09(void)
   actor.SetProperty(Actor::Property::SIZE, Vector2(400.0f, 400.0f));
   application.GetScene().Add(actor);
 
-  VisualProperties props{Vector2(10.f, 20.f), Vector2(200.f, 100.f), Vector2(0.0f, 10.0f), Vector2(0.5f, 0.5f), Vector2(0.5f, 0.5f), Vector4::ZERO};
-  VisualProperties targetProps{Vector2(40.f, 30.f), Vector2(100.f, 200.f), Vector2(20.0f, 0.0f), Vector2(0.5f, 0.5f), Vector2(0.5f, 0.5f), Vector4::ZERO};
+  VisualProperties props{Vector2(10.f, 20.f), Vector2(200.f, 100.f), Vector2(0.0f, 10.0f), Vector2(0.5f, 0.5f), Vector2(0.5f, 0.5f), Vector4::ZERO, false};
+  VisualProperties targetProps{Vector2(40.f, 30.f), Vector2(100.f, 200.f), Vector2(20.0f, 0.0f), Vector2(0.5f, 0.5f), Vector2(0.5f, 0.5f), Vector4::ZERO, false};
 
   SetVisualPropertiesComponentWise(renderer, props);
   CheckEventVisualProperties(renderer, props);
@@ -1001,8 +1022,8 @@ int UtcDaliVisualRendererAnimatedProperty10(void)
   actor.SetProperty(Actor::Property::SIZE, Vector2(400.0f, 400.0f));
   application.GetScene().Add(actor);
 
-  VisualProperties props{Vector2(10.f, 20.f), Vector2(200.f, 100.f), Vector2(0.0f, 10.0f), Vector2(0.5f, 0.5f), Vector2(0.5f, 0.5f), Vector4::ZERO};
-  VisualProperties targetProps{Vector2(40.f, 30.f), Vector2(100.f, 200.f), Vector2(20.0f, 0.0f), Vector2(0.5f, 0.5f), Vector2(0.5f, 0.5f), Vector4::ZERO};
+  VisualProperties props{Vector2(10.f, 20.f), Vector2(200.f, 100.f), Vector2(0.0f, 10.0f), Vector2(0.5f, 0.5f), Vector2(0.5f, 0.5f), Vector4::ZERO, false};
+  VisualProperties targetProps{Vector2(40.f, 30.f), Vector2(100.f, 200.f), Vector2(20.0f, 0.0f), Vector2(0.5f, 0.5f), Vector2(0.5f, 0.5f), Vector4::ZERO, false};
 
   SetVisualPropertiesComponentWise(renderer, props);
   CheckEventVisualProperties(renderer, props);
@@ -1746,6 +1767,234 @@ int UtcDaliVisualRendererPartialUpdate03(void)
 
   // Update dummy property to damangeRect buffer aging
   actor.SetProperty(Actor::Property::COLOR_MULTIPLIER, Color::GREEN);
+
+  END_TEST;
+}
+
+int UtcDaliVisualRendererPartialUpdateEffectiveScale(void)
+{
+  TestApplication application(
+    TestApplication::DEFAULT_SURFACE_WIDTH,
+    TestApplication::DEFAULT_SURFACE_HEIGHT,
+    TestApplication::DEFAULT_HORIZONTAL_DPI,
+    TestApplication::DEFAULT_VERTICAL_DPI,
+    true,
+    true);
+
+  Shader         shader   = Shader::New("VertexSource", "FragmentSource");
+  Geometry       geometry = CreateQuadGeometry();
+  VisualRenderer renderer = VisualRenderer::New(geometry, shader);
+  renderer.SetProperty(VisualRenderer::Property::TRANSFORM_SIZE, Vector2(32.0f, 32.0f));
+  renderer.SetProperty(VisualRenderer::Property::TRANSFORM_OFFSET_SIZE_MODE, Vector4(0.0f, 0.0f, 1.0f, 1.0f));
+  renderer.SetProperty(VisualRenderer::Property::EXTRA_SIZE, Vector2(32.0f, 32.0f));
+  renderer.SetProperty(VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED, false);
+
+  Actor                 actor                = Actor::New();
+  const Property::Index effectiveScaleIndex  = actor.RegisterProperty("viewEffectiveScale", 1.0f);
+  Actor                 actor2               = Actor::New();
+  const Property::Index effectiveScaleIndex2 = actor2.RegisterProperty("viewEffectiveScale", 3.0f);
+  DALI_TEST_EQUALS(effectiveScaleIndex, effectiveScaleIndex2, TEST_LOCATION);
+  VisualRenderer::SetEffectiveScalePropertyIndex(effectiveScaleIndex, "viewEffectiveScale");
+  actor.AddRenderer(renderer);
+  actor.SetProperty(Actor::Property::PIVOT, Pivot::TOP_LEFT);
+  actor.SetProperty(Actor::Property::POSITION, Vector3(132.0f, 132.0f, 0.0f));
+  actor.SetProperty(Actor::Property::SIZE, Vector3(56.0f, 56.0f, 0.0f));
+  DevelActor::SetResizePolicy(actor, ResizePolicy::FIXED, Dimension::ALL_DIMENSIONS);
+
+  actor2.SetProperty(Actor::Property::PIVOT, Pivot::TOP_LEFT);
+  actor2.SetProperty(Actor::Property::POSITION, Vector3(132.0f, 132.0f, 0.0f));
+  actor2.SetProperty(Actor::Property::SIZE, Vector3(56.0f, 56.0f, 0.0f));
+  DevelActor::SetResizePolicy(actor2, ResizePolicy::FIXED, Dimension::ALL_DIMENSIONS);
+
+  application.GetScene().Add(actor);
+  application.GetScene().Add(actor2);
+
+  std::vector<BoundsInteger> damagedRects;
+  BoundsInteger              clippingRect   = TestApplication::DEFAULT_SURFACE_RECT;
+  auto                       CheckDirtyRect = [&](const BoundsInteger& expected)
+  {
+    application.SendNotification();
+    damagedRects.clear();
+    application.PreRenderWithPartialUpdate(TestApplication::RENDER_FRAME_INTERVAL, nullptr, damagedRects);
+    DALI_TEST_EQUALS(damagedRects.size(), 1, TEST_LOCATION);
+    if(damagedRects.size() == 1)
+    {
+      DALI_TEST_EQUALS<BoundsInteger>(expected, damagedRects[0], TEST_LOCATION);
+    }
+    application.RenderWithPartialUpdate(damagedRects, clippingRect);
+  };
+
+  CheckDirtyRect(BoundsInteger(112, 592, 96, 96));
+  EnsureDirtyRectIsEmpty(application, TEST_LOCATION);
+
+  actor.SetProperty(effectiveScaleIndex, 2.0f);
+#ifdef EXTRA_SIZE_CHECK_EFFECTIVE_SCALE_ENABLED
+  CheckDirtyRect(BoundsInteger(112, 592, 96, 96));
+#else
+  CheckDirtyRect(BoundsInteger(96, 576, 128, 128));
+#endif
+  EnsureDirtyRectIsEmpty(application, TEST_LOCATION);
+
+  renderer.SetProperty(VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED, true);
+  CheckDirtyRect(BoundsInteger(80, 560, 160, 160));
+  EnsureDirtyRectIsEmpty(application, TEST_LOCATION);
+
+  renderer.SetProperty(VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED, false);
+  CheckDirtyRect(BoundsInteger(80, 560, 160, 160));
+  EnsureDirtyRectIsEmpty(application, TEST_LOCATION);
+
+  // Force a fresh update to observe the current area after the larger previous area has aged out.
+  actor.SetProperty(Actor::Property::COLOR_MULTIPLIER, Color::RED);
+#ifdef EXTRA_SIZE_CHECK_EFFECTIVE_SCALE_ENABLED
+  CheckDirtyRect(BoundsInteger(112, 592, 96, 96));
+#else
+  CheckDirtyRect(BoundsInteger(96, 576, 128, 128));
+#endif
+  EnsureDirtyRectIsEmpty(application, TEST_LOCATION);
+
+  // Change renderer to another actor that hold effective scale value as 3.0f
+  actor.RemoveRenderer(renderer);
+#ifdef EXTRA_SIZE_CHECK_EFFECTIVE_SCALE_ENABLED
+  CheckDirtyRect(BoundsInteger(112, 592, 96, 96));
+#else
+  CheckDirtyRect(BoundsInteger(96, 576, 128, 128));
+#endif
+  EnsureDirtyRectIsEmpty(application, TEST_LOCATION);
+
+  actor2.AddRenderer(renderer);
+#ifdef EXTRA_SIZE_CHECK_EFFECTIVE_SCALE_ENABLED
+  CheckDirtyRect(BoundsInteger(112, 592, 96, 96));
+#else
+  CheckDirtyRect(BoundsInteger(80, 560, 160, 160));
+#endif
+  EnsureDirtyRectIsEmpty(application, TEST_LOCATION);
+
+  END_TEST;
+}
+
+int UtcDaliVisualRendererActorEffectiveScaleUniform(void)
+{
+  TestApplication          application;
+  std::vector<UniformData> customUniforms{{"viewEffectiveScale", Property::FLOAT}, {"visualTransformUseEffectiveScale", Property::FLOAT}};
+  application.GetGraphicsController().AddCustomUniforms(customUniforms);
+
+  Shader         shader   = Shader::New("VertexSource", "FragmentSource");
+  Geometry       geometry = CreateQuadGeometry();
+  VisualRenderer renderer = VisualRenderer::New(geometry, shader);
+  renderer.SetProperty(VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED, false);
+
+  Actor                 actor               = Actor::New();
+  const Property::Index effectiveScaleIndex = actor.RegisterProperty("viewEffectiveScale", 2.0f);
+  VisualRenderer::SetEffectiveScalePropertyIndex(effectiveScaleIndex, "viewEffectiveScale");
+  actor.AddRenderer(renderer);
+  actor.SetProperty(Actor::Property::SIZE, Vector2(100.0f, 100.0f));
+  application.GetScene().Add(actor);
+
+  application.SendNotification();
+  application.Render();
+
+  TestGlAbstraction& gl                    = application.GetGlAbstraction();
+  float              effectiveScale        = 0.0f;
+  float              effectiveScaleEnabled = 1.0f;
+  DALI_TEST_CHECK(gl.GetUniformValue<float>("viewEffectiveScale", effectiveScale));
+  DALI_TEST_CHECK(gl.GetUniformValue<float>("visualTransformUseEffectiveScale", effectiveScaleEnabled));
+  DALI_TEST_EQUALS(effectiveScale, 2.0f, TEST_LOCATION);
+  DALI_TEST_EQUALS(effectiveScaleEnabled, 0.0f, TEST_LOCATION);
+
+  END_TEST;
+}
+
+int UtcDaliVisualRendererNonAnimatableEffectiveScaleProperty(void)
+{
+  TestApplication application(
+    TestApplication::DEFAULT_SURFACE_WIDTH,
+    TestApplication::DEFAULT_SURFACE_HEIGHT,
+    TestApplication::DEFAULT_HORIZONTAL_DPI,
+    TestApplication::DEFAULT_VERTICAL_DPI,
+    true,
+    true);
+
+  Actor                 animatableActor     = Actor::New();
+  const Property::Index effectiveScaleIndex = animatableActor.RegisterProperty("viewEffectiveScale", 2.0f);
+  DALI_TEST_CHECK(animatableActor.IsPropertyAnimatable(effectiveScaleIndex));
+  VisualRenderer::SetEffectiveScalePropertyIndex(effectiveScaleIndex, "viewEffectiveScale");
+
+  Actor                 actor              = Actor::New();
+  const Property::Index nonAnimatableIndex = actor.RegisterProperty("viewEffectiveScale", 3.0f, Property::READ_ONLY);
+  DALI_TEST_EQUALS(nonAnimatableIndex, effectiveScaleIndex, TEST_LOCATION);
+  DALI_TEST_CHECK(!actor.IsPropertyAnimatable(nonAnimatableIndex));
+
+  Shader         shader   = Shader::New("VertexSource", "FragmentSource");
+  Geometry       geometry = CreateQuadGeometry();
+  VisualRenderer renderer = VisualRenderer::New(geometry, shader);
+  renderer.SetProperty(VisualRenderer::Property::TRANSFORM_SIZE, Vector2(32.0f, 32.0f));
+  renderer.SetProperty(VisualRenderer::Property::TRANSFORM_OFFSET_SIZE_MODE, Vector4(0.0f, 0.0f, 1.0f, 1.0f));
+  renderer.SetProperty(VisualRenderer::Property::EXTRA_SIZE, Vector2(32.0f, 32.0f));
+
+  actor.AddRenderer(renderer);
+  actor.SetProperty(Actor::Property::PIVOT, Pivot::TOP_LEFT);
+  actor.SetProperty(Actor::Property::POSITION, Vector3(132.0f, 132.0f, 0.0f));
+  actor.SetProperty(Actor::Property::SIZE, Vector3(56.0f, 56.0f, 0.0f));
+  DevelActor::SetResizePolicy(actor, ResizePolicy::FIXED, Dimension::ALL_DIMENSIONS);
+  application.GetScene().Add(actor);
+
+  application.SendNotification();
+  std::vector<BoundsInteger> damagedRects;
+  BoundsInteger              clippingRect = TestApplication::DEFAULT_SURFACE_RECT;
+  application.PreRenderWithPartialUpdate(TestApplication::RENDER_FRAME_INTERVAL, nullptr, damagedRects);
+  DALI_TEST_EQUALS(damagedRects.size(), 1, TEST_LOCATION);
+  if(damagedRects.size() == 1)
+  {
+    DALI_TEST_EQUALS<BoundsInteger>(BoundsInteger(112, 592, 96, 96), damagedRects[0], TEST_LOCATION);
+  }
+  application.RenderWithPartialUpdate(damagedRects, clippingRect);
+
+  END_TEST;
+}
+
+int UtcDaliVisualRendererDifferentEffectiveScalePropertyName(void)
+{
+  TestApplication application(
+    TestApplication::DEFAULT_SURFACE_WIDTH,
+    TestApplication::DEFAULT_SURFACE_HEIGHT,
+    TestApplication::DEFAULT_HORIZONTAL_DPI,
+    TestApplication::DEFAULT_VERTICAL_DPI,
+    true,
+    true);
+
+  Actor                 registeredActor     = Actor::New();
+  const Property::Index effectiveScaleIndex = registeredActor.RegisterProperty("viewEffectiveScale", 2.0f);
+  VisualRenderer::SetEffectiveScalePropertyIndex(effectiveScaleIndex, "viewEffectiveScale");
+
+  Actor                 actor               = Actor::New();
+  const Property::Index unrelatedScaleIndex = actor.RegisterProperty("unrelatedScale", 3.0f);
+  DALI_TEST_EQUALS(unrelatedScaleIndex, effectiveScaleIndex, TEST_LOCATION);
+  DALI_TEST_CHECK(actor.IsPropertyAnimatable(unrelatedScaleIndex));
+
+  Shader         shader   = Shader::New("VertexSource", "FragmentSource");
+  Geometry       geometry = CreateQuadGeometry();
+  VisualRenderer renderer = VisualRenderer::New(geometry, shader);
+  renderer.SetProperty(VisualRenderer::Property::TRANSFORM_SIZE, Vector2(32.0f, 32.0f));
+  renderer.SetProperty(VisualRenderer::Property::TRANSFORM_OFFSET_SIZE_MODE, Vector4(0.0f, 0.0f, 1.0f, 1.0f));
+  renderer.SetProperty(VisualRenderer::Property::EXTRA_SIZE, Vector2(32.0f, 32.0f));
+
+  actor.AddRenderer(renderer);
+  actor.SetProperty(Actor::Property::PIVOT, Pivot::TOP_LEFT);
+  actor.SetProperty(Actor::Property::POSITION, Vector3(132.0f, 132.0f, 0.0f));
+  actor.SetProperty(Actor::Property::SIZE, Vector3(56.0f, 56.0f, 0.0f));
+  DevelActor::SetResizePolicy(actor, ResizePolicy::FIXED, Dimension::ALL_DIMENSIONS);
+  application.GetScene().Add(actor);
+
+  application.SendNotification();
+  std::vector<BoundsInteger> damagedRects;
+  BoundsInteger              clippingRect = TestApplication::DEFAULT_SURFACE_RECT;
+  application.PreRenderWithPartialUpdate(TestApplication::RENDER_FRAME_INTERVAL, nullptr, damagedRects);
+  DALI_TEST_EQUALS(damagedRects.size(), 1, TEST_LOCATION);
+  if(damagedRects.size() == 1)
+  {
+    DALI_TEST_EQUALS<BoundsInteger>(BoundsInteger(112, 592, 96, 96), damagedRects[0], TEST_LOCATION);
+  }
+  application.RenderWithPartialUpdate(damagedRects, clippingRect);
 
   END_TEST;
 }

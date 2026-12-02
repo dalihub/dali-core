@@ -1376,6 +1376,16 @@ void Renderer::TerminateRenderCallback()
                                                              GetRendererSceneObject());
 }
 
+void Renderer::ActorAttached(const Actor& actor)
+{
+  OnActorAttached(actor);
+}
+
+void Renderer::ActorDetached(const Actor& actor)
+{
+  OnActorDetached(actor);
+}
+
 } // namespace Internal
 
 } //namespace DALI_NAMESPACE

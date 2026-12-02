@@ -47,6 +47,7 @@ SET(TC_SOURCES
         utc-Dali-Handle.cpp
         utc-Dali-Hash.cpp
         utc-Dali-HitTestAlgorithm.cpp
+        utc-Dali-HoverEvent.cpp
         utc-Dali-HoverProcessing.cpp
         utc-Dali-Insets.cpp
         utc-Dali-IntPair.cpp
@@ -83,6 +84,7 @@ SET(TC_SOURCES
         utc-Dali-PropertyTypes.cpp
         utc-Dali-PropertyValue.cpp
         utc-Dali-Quaternion.cpp
+        utc-Dali-QueryInterfaceApi.cpp
         utc-Dali-Radian.cpp
         utc-Dali-Random.cpp
         utc-Dali-Rect.cpp
@@ -108,6 +110,7 @@ SET(TC_SOURCES
         utc-Dali-TapGestureDetector.cpp
         utc-Dali-TapGestureRecognizer.cpp
         utc-Dali-Texture.cpp
+        utc-Dali-TextureGpuMemoryProfile.cpp
         utc-Dali-TextureSet.cpp
         utc-Dali-Thread.cpp
         utc-Dali-ThreadPool.cpp

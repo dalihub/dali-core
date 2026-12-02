@@ -1177,7 +1177,7 @@ uint32_t Actor::AddRenderer(Renderer& renderer)
   {
     mRenderers = new RendererContainer(GetEventThreadServices(), false);
   }
-  return mRenderers->Add(GetNode(), renderer, mIsBlendEquationSet, mBlendEquation);
+  return mRenderers->Add(*this, renderer, mIsBlendEquationSet, mBlendEquation);
 }
 
 uint32_t Actor::GetRendererCount() const
@@ -1194,7 +1194,7 @@ void Actor::RemoveRenderer(Renderer& renderer)
 {
   if(mRenderers)
   {
-    mRenderers->Remove(GetNode(), renderer);
+    mRenderers->Remove(*this, renderer);
   }
 }
 
@@ -1202,7 +1202,7 @@ void Actor::RemoveRenderer(uint32_t index)
 {
   if(mRenderers)
   {
-    mRenderers->Remove(GetNode(), index);
+    mRenderers->Remove(*this, index);
   }
 }
 
@@ -1526,13 +1526,11 @@ void Actor::OnFinalizeWheelEventDispatch(const Dali::WheelEvent& wheel)
 
 uint32_t Actor::AddCacheRenderer(Renderer& renderer)
 {
-  const SceneGraph::Node& node = GetNode();
-
   if(!mCacheRenderers)
   {
     mCacheRenderers = new RendererContainer(GetEventThreadServices(), true);
   }
-  return mCacheRenderers->Add(node, renderer, mIsBlendEquationSet, mBlendEquation);
+  return mCacheRenderers->Add(*this, renderer, mIsBlendEquationSet, mBlendEquation);
 }
 
 uint32_t Actor::GetCacheRendererCount() const
@@ -1544,7 +1542,7 @@ void Actor::RemoveCacheRenderer(Renderer& renderer)
 {
   if(mCacheRenderers)
   {
-    mCacheRenderers->Remove(GetNode(), renderer);
+    mCacheRenderers->Remove(*this, renderer);
   }
 }
 
@@ -1643,11 +1641,11 @@ Actor::~Actor()
     if(mRenderers)
     {
       // Detach all renderers before delete container.
-      mRenderers->RemoveAll(GetNode());
+      mRenderers->RemoveAll(*this);
     }
     if(mCacheRenderers)
     {
-      mCacheRenderers->RemoveAll(GetNode());
+      mCacheRenderers->RemoveAll(*this);
     }
 
     // Root layer will destroy its node in its own destructor

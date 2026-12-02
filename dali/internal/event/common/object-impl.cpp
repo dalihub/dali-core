@@ -227,11 +227,34 @@ std::string_view Object::GetPropertyName(Property::Index index) const
   return {};
 }
 
+ConstString Object::GetPropertyNameConstString(Property::Index index) const
+{
+  DALI_ASSERT_ALWAYS(index > Property::INVALID_INDEX && "Property index out of bounds");
+
+  if(index < MAX_PER_CLASS_PROPERTY_INDEX)
+  {
+    const TypeInfo* typeInfo = GetTypeInfo();
+    if(typeInfo)
+    {
+      return typeInfo->GetPropertyNameConstString(index);
+    }
+  }
+  else
+  {
+    CustomPropertyMetadata* custom = FindCustomProperty(index);
+    if(custom)
+    {
+      return custom->name;
+    }
+  }
+  return {};
+}
+
 Property::Index Object::GetPropertyIndex(KeyRef key) const
 {
   Property::Index index = Property::INVALID_INDEX;
 
-  if(key.mType == Property::Key::STRING)
+  if(key.mType == Property::Key::Type::STRING)
   {
     const TypeInfo* typeInfo(GetTypeInfo());
     if(typeInfo)
@@ -248,8 +271,8 @@ Property::Index Object::GetPropertyIndex(KeyRef key) const
     {
       CustomPropertyMetadata* custom = static_cast<CustomPropertyMetadata*>(*iter);
 
-      if((key.mType == Property::Key::STRING && custom->name == key.mString) ||
-         (key.mType == Property::Key::INDEX && custom->key == key.mIndex))
+      if((key.mType == Property::Key::Type::STRING && custom->name == key.mString) ||
+         (key.mType == Property::Key::Type::INDEX && custom->key == key.mIndex))
       {
         if(custom->childPropertyIndex != Property::INVALID_INDEX)
         {
@@ -653,7 +676,7 @@ void Object::SetProperties(const Property::Map& properties)
     // Iterating twice to get the value we want should still be fairly quick in a Property::Map.
 
     const auto& key           = properties.GetKeyAt(position);
-    const auto  propertyIndex = (key.type == Property::Key::INDEX) ? key.indexKey : GetPropertyIndex(key);
+    const auto  propertyIndex = (key.type == Property::Key::Type::INDEX) ? key.indexKey : GetPropertyIndex(key);
 
     if(propertyIndex != Property::INVALID_INDEX)
     {

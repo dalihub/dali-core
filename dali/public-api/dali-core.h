@@ -50,7 +50,6 @@
 #include <dali/public-api/common/dali-vector.h>
 #include <dali/public-api/common/insets.h>
 #include <dali/public-api/common/intrusive-ptr.h>
-#include <dali/public-api/common/open-hash-map-managed.h>
 #include <dali/public-api/common/platform-defines.h>
 #include <dali/public-api/common/shared-ptr.h>
 #include <dali/public-api/common/type-traits.h>
@@ -99,7 +98,6 @@
 #include <dali/public-api/math/vector2.h>
 #include <dali/public-api/math/vector3.h>
 #include <dali/public-api/math/vector4.h>
-#include <dali/public-api/math/viewport.h>
 
 #include <dali/public-api/object/any.h>
 #include <dali/public-api/object/base-handle.h>
@@ -118,6 +116,8 @@
 #include <dali/public-api/object/property-types.h>
 #include <dali/public-api/object/property-value.h>
 #include <dali/public-api/object/property.h>
+#include <dali/public-api/object/query-interface-types.h>
+#include <dali/public-api/object/query-interface.h>
 #include <dali/public-api/object/ref-object.h>
 #include <dali/public-api/object/type-info-id.h>
 #include <dali/public-api/object/weak-handle.h>
