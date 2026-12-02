@@ -32,9 +32,6 @@
 #include <test-trace-call-stack.h>
 #include "test-graphics-command-buffer.h"
 
-// Keep this in sync with scene-graph-visual-renderer.cpp until extraSize always uses effectiveScale.
-#define EXTRA_SIZE_CHECK_EFFECTIVE_SCALE_ENABLED
-
 using namespace Dali;
 
 void visual_renderer_test_startup(void)
@@ -1828,11 +1825,7 @@ int UtcDaliVisualRendererPartialUpdateEffectiveScale(void)
   EnsureDirtyRectIsEmpty(application, TEST_LOCATION);
 
   actor.SetProperty(effectiveScaleIndex, 2.0f);
-#ifdef EXTRA_SIZE_CHECK_EFFECTIVE_SCALE_ENABLED
-  CheckDirtyRect(BoundsInteger(112, 592, 96, 96));
-#else
   CheckDirtyRect(BoundsInteger(96, 576, 128, 128));
-#endif
   EnsureDirtyRectIsEmpty(application, TEST_LOCATION);
 
   renderer.SetProperty(VisualRenderer::Property::VISUAL_EFFECTIVE_SCALE_ENABLED, true);
@@ -1845,28 +1838,16 @@ int UtcDaliVisualRendererPartialUpdateEffectiveScale(void)
 
   // Force a fresh update to observe the current area after the larger previous area has aged out.
   actor.SetProperty(Actor::Property::COLOR_MULTIPLIER, Color::RED);
-#ifdef EXTRA_SIZE_CHECK_EFFECTIVE_SCALE_ENABLED
-  CheckDirtyRect(BoundsInteger(112, 592, 96, 96));
-#else
   CheckDirtyRect(BoundsInteger(96, 576, 128, 128));
-#endif
   EnsureDirtyRectIsEmpty(application, TEST_LOCATION);
 
   // Change renderer to another actor that hold effective scale value as 3.0f
   actor.RemoveRenderer(renderer);
-#ifdef EXTRA_SIZE_CHECK_EFFECTIVE_SCALE_ENABLED
-  CheckDirtyRect(BoundsInteger(112, 592, 96, 96));
-#else
   CheckDirtyRect(BoundsInteger(96, 576, 128, 128));
-#endif
   EnsureDirtyRectIsEmpty(application, TEST_LOCATION);
 
   actor2.AddRenderer(renderer);
-#ifdef EXTRA_SIZE_CHECK_EFFECTIVE_SCALE_ENABLED
-  CheckDirtyRect(BoundsInteger(112, 592, 96, 96));
-#else
   CheckDirtyRect(BoundsInteger(80, 560, 160, 160));
-#endif
   EnsureDirtyRectIsEmpty(application, TEST_LOCATION);
 
   END_TEST;

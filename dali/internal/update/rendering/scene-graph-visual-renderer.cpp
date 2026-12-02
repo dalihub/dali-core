@@ -21,9 +21,6 @@
 #include <dali/internal/update/common/property-resetter.h>
 #include <dali/internal/update/rendering/scene-graph-renderer.h>
 
-// TODO : We want to make extra size don't got effort by mEffectiveScaleEnabled in future. For now, just make we got effort it, as current dali-ui shader implements.
-#define EXTRA_SIZE_CHECK_EFFECTIVE_SCALE_ENABLED
-
 namespace DALI_NAMESPACE::Internal::SceneGraph
 {
 #ifdef DEBUG_ENABLED
@@ -90,17 +87,10 @@ void VisualProperties::GetVisualTransformedUpdateArea(Vector4& updateArea, float
 
     coefficient.coefXA = transformSize * Vector2(1.0f - transformOffsetSizeMode.z, 1.0f - transformOffsetSizeMode.w);
     coefficient.coefXB = coefficient.coefXA * transformPivot + transformOffset * Vector2(1.0f - transformOffsetSizeMode.x, 1.0f - transformOffsetSizeMode.y) + transformOrigin;
-#ifdef EXTRA_SIZE_CHECK_EFFECTIVE_SCALE_ENABLED
-    coefficient.coefCA = transformSize * Vector2(transformOffsetSizeMode.z, transformOffsetSizeMode.w) + extraSize;
-    coefficient.coefCB = coefficient.coefCA * transformPivot + transformOffset * Vector2(transformOffsetSizeMode.x, transformOffsetSizeMode.y);
-    coefficient.coefCC = Vector2::ZERO;
-    coefficient.coefCD = coefficient.coefCC * transformPivot;
-#else
     coefficient.coefCA = transformSize * Vector2(transformOffsetSizeMode.z, transformOffsetSizeMode.w);
     coefficient.coefCB = coefficient.coefCA * transformPivot + transformOffset * Vector2(transformOffsetSizeMode.x, transformOffsetSizeMode.y);
     coefficient.coefCC = extraSize;
     coefficient.coefCD = coefficient.coefCC * transformPivot;
-#endif
 
     coefficient.MarkCoefficientCalculated();
   }
