@@ -129,8 +129,7 @@ bool TouchRecipientDispatcher::DispatchGeometryTouch(Actor&                  act
                                                      RenderTask*             renderTask,
                                                      const Dali::TouchEvent& sourceEvent,
                                                      Actor*                  initialHitActor,
-                                                     PointState::Type        primaryState,
-                                                     bool                    allowDelayedGestureClaim)
+                                                     PointState::Type        primaryState)
 {
   // Decide before building the recipient event, so that a rejected candidate costs no clone and no
   // per-point coordinate conversion.
@@ -138,9 +137,7 @@ bool TouchRecipientDispatcher::DispatchGeometryTouch(Actor&                  act
   {
     return false;
   }
-  Dali::TouchEvent recipientEvent = CreateRecipientEvent(actor, renderTask, sourceEvent, initialHitActor, primaryState);
-  GetImplementation(recipientEvent).SetAllowDelayedGestureClaim(allowDelayedGestureClaim);
-  return actor.DispatchTouchEvent(recipientEvent);
+  return actor.DispatchTouchEvent(CreateRecipientEvent(actor, renderTask, sourceEvent, initialHitActor, primaryState));
 }
 
 bool TouchRecipientDispatcher::DispatchGeometryIntercept(Actor&                  actor,

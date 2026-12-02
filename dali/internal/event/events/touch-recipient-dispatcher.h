@@ -53,8 +53,7 @@ public:
                                     RenderTask*             renderTask,
                                     const Dali::TouchEvent& sourceEvent,
                                     Actor*                  initialHitActor,
-                                    PointState::Type        primaryState,
-                                    bool                    allowDelayedGestureClaim = true);
+                                    PointState::Type        primaryState);
   static bool DispatchGeometryIntercept(Actor&                  actor,
                                         RenderTask*             renderTask,
                                         const Dali::TouchEvent& sourceEvent,
