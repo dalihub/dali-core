@@ -1213,3 +1213,31 @@ int UtcDaliManagedOpenHashMapExceptionSafetyRehash(void)
 
   END_TEST;
 }
+
+int UtcDaliManagedOpenHashMapRehashAboveMaxCapacityN(void)
+{
+  tet_infoline("ManagedOpenHashMap Rehash above the maximum capacity asserts before allocating and leaves the map unchanged");
+
+  StringIntMap map;
+  for(int i = 0; i < 10; ++i)
+  {
+    map.Insert("key_" + std::to_string(i), i);
+  }
+  const uint32_t capacity = map.Capacity();
+
+  DALI_TEST_ASSERTION(map.Rehash(1u << 30), "Capacity too large");
+  DALI_TEST_ASSERTION(map.Rehash(1u << 31), "Capacity too large");
+
+  DALI_TEST_EQUALS(map.Capacity(), capacity, TEST_LOCATION);
+  DALI_TEST_EQUALS(map.Size(), 10u, TEST_LOCATION);
+  for(int i = 0; i < 10; ++i)
+  {
+    DALI_TEST_EQUALS(*map.Find("key_" + std::to_string(i)), i, TEST_LOCATION);
+  }
+
+  // The map is still usable.
+  map.Insert("key_10", 10);
+  DALI_TEST_EQUALS(*map.Find("key_10"), 10, TEST_LOCATION);
+
+  END_TEST;
+}

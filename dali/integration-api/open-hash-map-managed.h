@@ -1011,6 +1011,13 @@ public:
 private:
   static constexpr uint32_t INITIAL_CAPACITY = 8u;
 
+  // The old table stays alive while RehashTo() fills the new one, so a single
+  // table may take at most half of the largest object size. The bound also
+  // lets the compiler drop the size-overflow path of new[] in RehashTo().
+  // 2^29 keeps the load-factor arithmetic (mSize * 8u, mCapacity * 5u) within uint32_t.
+  static constexpr size_t   MAX_TABLE_ENTRIES = (static_cast<size_t>(PTRDIFF_MAX) / 2u) / sizeof(Entry);
+  static constexpr uint32_t MAX_CAPACITY      = (MAX_TABLE_ENTRIES < (1u << 29)) ? static_cast<uint32_t>(MAX_TABLE_ENTRIES) : (1u << 29);
+
   /**
    * @brief Hash a key and return a table index.
    *
@@ -1080,6 +1087,7 @@ private:
    */
   void RehashTo(uint32_t newCapacity)
   {
+    DALI_ASSERT_ALWAYS(newCapacity <= MAX_CAPACITY && "ManagedOpenHashMap::RehashTo() - Capacity too large");
     Entry* newEntries = new Entry[newCapacity]();
     DALI_ASSERT_ALWAYS(newEntries && "ManagedOpenHashMap::RehashTo() - Memory allocation failed");
 
