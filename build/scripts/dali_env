@@ -408,7 +408,8 @@ sub install_usd
         my $tbb_url="https://github.com/oneapi-src/oneTBB/archive/refs/tags/$tbb_archive";
         download_archive($tbb_archive, $tbb_url, "LibTBB");
 
-        my $openusd_archive="32-bit-arm-and-tizen-support.tar.gz";
+        my $openusd_tag="32-bit-arm-and-tizen-support-2026";
+        my $openusd_archive="$openusd_tag.tar.gz";
         my $openusd_url="https://github.com/dalihub/OpenUSD/archive/refs/tags/$openusd_archive";
         download_archive($openusd_archive, $openusd_url, "OpenUSD");
 
@@ -442,7 +443,7 @@ sub install_usd
         system("install -m 644 ./build/$tbbBuildFolder/*.so* $usd_install_path/lib/");
         system('cp','-rf','include/tbb',"$usd_install_path/include/");
 
-        my $openusd_source_path="$usd_source_path/OpenUSD-32-bit-arm-and-tizen-support";
+        my $openusd_source_path="$usd_source_path/OpenUSD-$openusd_tag";
         print "Building USD\n";
         chdir("$openusd_source_path");
         system('cmake',
