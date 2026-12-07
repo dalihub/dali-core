@@ -18,7 +18,7 @@
 #define DALI_INTERNAL_SCENE_GRAPH_NODE_RARE_DATA_H
 
 // EXTERNAL INCLUDES
-#include <vector>
+#include <unordered_set>
 
 // INTERNAL INCLUDES
 #include <dali/internal/update/rendering/scene-graph-renderer.h>
@@ -34,7 +34,7 @@ namespace SceneGraph
 class RenderTask; // Forward declaration
 
 // Type aliases for containers
-using RenderTaskContainer = std::vector<RenderTask*>;
+using RenderTaskContainer = std::unordered_set<const RenderTask*>;
 
 /**
  * @brief RareData holds properties that are rarely used by most Nodes.
@@ -66,8 +66,8 @@ struct NodeRareData
   ~NodeRareData() = default;
 
   // Rare containers (usually empty)
-  RendererContainer   mCacheRenderers;       // Container of renderers drawing offscreen rendering results
   RenderTaskContainer mExclusiveRenderTasks; // Nodes can be marked as exclusive to multiple RenderTasks
+  RendererContainer   mCacheRenderers;       // Container of renderers drawing offscreen rendering results
 
   // Clipping depths (usually 0, but dynamic)
   uint32_t mClippingDepth; ///< The number of stencil clipping nodes deep this node is
