@@ -886,3 +886,45 @@ int UtcDaliDrawableActorSceneRotated(void)
 
   END_TEST;
 }
+
+int UtcDaliDrawableActorTerminateRenderCallbackWithoutRenderSceneP(void)
+{
+  tet_infoline("Testing termination of a drawn callback when the next frame skips scene rendering");
+  TestApplication application;
+
+  DrawableObject drawable{};
+  auto           callback = RenderCallback::New<DrawableObject>(&drawable, &DrawableObject::Render);
+
+  Actor actor = Actor::New();
+  actor.SetProperty(Actor::Property::SIZE, Vector2(100, 100));
+  application.GetScene().Add(actor);
+
+  auto renderer = DevelRenderer::New(callback);
+  actor.AddRenderer(renderer);
+
+  application.SendNotification();
+  application.Render();
+
+  const uint32_t drawnCount = drawable.invokeCount;
+  DALI_TEST_CHECK(drawnCount > 0u);
+  DALI_TEST_EQUALS(drawable.terminate, false, TEST_LOCATION);
+
+  DevelRenderer::TerminateRenderCallback(renderer);
+  actor.RemoveRenderer(renderer);
+
+  application.SendNotification();
+  application.Render(1000u, TEST_LOCATION, true);
+
+  // The upload-only frame skips RenderScene(), so PostRender() must submit the
+  // terminate draw against the render target retained from the previous frame.
+  DALI_TEST_EQUALS(application.GetRenderNeedsPostRender(), false, TEST_LOCATION);
+  DALI_TEST_EQUALS(drawable.invokeCount, drawnCount + 1u, TEST_LOCATION);
+  DALI_TEST_EQUALS(drawable.terminate, true, TEST_LOCATION);
+  DALI_TEST_EQUALS(drawable.nativeApiUsable, true, TEST_LOCATION);
+
+  application.SendNotification();
+  application.Render(1000u, TEST_LOCATION, true);
+  DALI_TEST_EQUALS(drawable.invokeCount, drawnCount + 1u, TEST_LOCATION);
+
+  END_TEST;
+}
