@@ -43,7 +43,7 @@
 Name:       dali3
 Summary:    DALi 3D Engine
 Version:    3.0.2
-Release:    26120718
+Release:    26120214
 Group:      System/Libraries
 License:    Apache-2.0 and BSD-3-Clause and MIT
 URL:        https://review.tizen.org/git/?p=platform/core/uifw/dali-core.git;a=summary
