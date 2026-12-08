@@ -84,6 +84,7 @@ SET(TC_SOURCES
         utc-Dali-PropertyTypes.cpp
         utc-Dali-PropertyValue.cpp
         utc-Dali-Quaternion.cpp
+        utc-Dali-QueryInterfaceApi.cpp
         utc-Dali-Radian.cpp
         utc-Dali-Random.cpp
         utc-Dali-Rect.cpp

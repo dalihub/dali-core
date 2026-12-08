@@ -19,6 +19,7 @@
  */
 
 // EXTERNAL INCLUDES
+#include <functional>
 #include <memory>
 #include <string>
 #include <utility>
@@ -1630,25 +1631,25 @@ struct DefaultDeleter
   /**
    * @brief Conversion constructor
    *
-   * This constructor will set the lambda for type passed
-   * as an argument.
+   * This constructor preserves the supplied deleter when converting pointer types.
    */
   template<class P, template<typename> typename U>
-  DefaultDeleter([[maybe_unused]] const U<P>& deleter)
+  DefaultDeleter(const U<P>& deleter)
   {
-    deleteFunction = [](T* object)
-    { U<P>()(static_cast<P*>(object)); };
+    deleteFunction = [storedDeleter = U<P>(deleter)](T* object) mutable
+    { storedDeleter(static_cast<P*>(object)); };
   }
 
   /**
-   * @brief Conversion constructor from DefaultDelete<P>
+   * @brief Conversion constructor from DefaultDeleter<P>
    *
-   * This constructor transfers deleteFunction only
+   * This constructor preserves the source deleter's behavior.
    */
   template<class P>
   explicit DefaultDeleter(const DefaultDeleter<P>& deleter)
   {
-    deleteFunction = decltype(deleteFunction)(deleter.deleteFunction);
+    deleteFunction = [storedDeleter = DefaultDeleter<P>(deleter)](T* object) mutable
+    { storedDeleter(static_cast<P*>(object)); };
   }
 
   /**
@@ -1672,7 +1673,7 @@ struct DefaultDeleter
     }
   }
 
-  void (*deleteFunction)(T* object){nullptr}; ///< Custom delete function
+  std::function<void(T*)> deleteFunction; ///< Custom delete function
 };
 
 /**

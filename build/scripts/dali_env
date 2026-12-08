@@ -408,7 +408,8 @@ sub install_usd
         my $tbb_url="https://github.com/oneapi-src/oneTBB/archive/refs/tags/$tbb_archive";
         download_archive($tbb_archive, $tbb_url, "LibTBB");
 
-        my $openusd_archive="32-bit-arm-and-tizen-support.tar.gz";
+        my $openusd_tag="32-bit-arm-and-tizen-support-2026";
+        my $openusd_archive="$openusd_tag.tar.gz";
         my $openusd_url="https://github.com/dalihub/OpenUSD/archive/refs/tags/$openusd_archive";
         download_archive($openusd_archive, $openusd_url, "OpenUSD");
 
@@ -434,7 +435,24 @@ sub install_usd
         my $tbb_source_path="$usd_source_path/oneTBB-2019_U9";
         print "Building TBB\n";
         chdir("$tbb_source_path");
-        system('make','CXXFLAGS=-Wno-error=changes-meaning', '-j8');
+
+        # Seperate build flags for TBB for gcc-11 and gcc-13.
+        my @mark_args = ('make', '-j8');
+        my $support_changes_meaning_flag = system(
+            'sh', '-c',
+            'g++ -Wno-error=changes-meaning -x c++ -fsyntax-only /dev/null >/dev/null 2>&1'
+        ) == 0;
+        if ($support_changes_meaning_flag)
+        {
+            print "Using -Wno-error=changes-meaning flag for TBB build\n";
+            push @mark_args, 'CXXFLAGS=-Wno-error=changes-meaning';
+        }
+        else
+        {
+            print "Not using -Wno-error=changes-meaning flag for TBB build\n";
+        }
+        system(@mark_args);
+
         my $tbbBuildFolder=`make info | grep tbb_build_prefix | cut -d= -f 2`;
         chomp($tbbBuildFolder);
         $tbbBuildFolder=$tbbBuildFolder . "_release";
@@ -442,7 +460,7 @@ sub install_usd
         system("install -m 644 ./build/$tbbBuildFolder/*.so* $usd_install_path/lib/");
         system('cp','-rf','include/tbb',"$usd_install_path/include/");
 
-        my $openusd_source_path="$usd_source_path/OpenUSD-32-bit-arm-and-tizen-support";
+        my $openusd_source_path="$usd_source_path/OpenUSD-$openusd_tag";
         print "Building USD\n";
         chdir("$openusd_source_path");
         system('cmake',

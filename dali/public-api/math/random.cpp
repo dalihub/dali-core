@@ -19,7 +19,8 @@
 #include <dali/public-api/math/random.h>
 
 // EXTERNAL INCLUDES
-#include <cstdlib> // for srand() and rand()
+#include <atomic>
+#include <cstdint> // for uint32_t
 #include <ctime>   // for time(nullptr)
 
 namespace DALI_NAMESPACE
@@ -31,16 +32,23 @@ float Range(float f0, float f1)
   float minf = f0 < f1 ? f0 : f1;
   float maxf = f0 > f1 ? f0 : f1;
 
-  // Seed the C library generator once per process; the static initializer runs exactly once
-  static const bool seeded = []()
+  static std::atomic<uint32_t> nextSeed(static_cast<uint32_t>(time(nullptr)));
+  thread_local uint32_t        state = []()
   {
-    srand(static_cast<uint32_t>(time(nullptr)));
-    return true;
+    // Mix per-thread seed so adjacent threads do not start with correlated states.
+    uint32_t s = nextSeed.fetch_add(1u, std::memory_order_relaxed) + 0x9e3779b9u;
+    s          = (s ^ (s >> 16u)) * 0x85ebca6bu;
+    s          = (s ^ (s >> 13u)) * 0xc2b2ae35u;
+    s          = s ^ (s >> 16u);
+    return s != 0u ? s : 0x6d2b79f5u;
   }();
-  (void)seeded;
 
-  int32_t randValue = rand();
-  return static_cast<float>(randValue & 0xfff) * (1.0f / 4095.0f) * (maxf - minf) + minf;
+  // Non-cryptographic xorshift32 PRNG for graphics/math utilities.
+  state ^= state << 13u;
+  state ^= state >> 17u;
+  state ^= state << 5u;
+
+  return static_cast<float>(state & 0xfffu) * (1.0f / 4095.0f) * (maxf - minf) + minf;
 }
 
 Vector4 Axis()

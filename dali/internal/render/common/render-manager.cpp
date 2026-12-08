@@ -1549,12 +1549,17 @@ void RenderManager::PostRender()
   // If we have terminated render callbacks and it didn't commit, we should process them here.
   if(DALI_UNLIKELY(mImpl->terminatedNativeDrawManager.AnyTerminatedCallbackExist()))
   {
+    DALI_LOG_RELEASE_INFO("RenderManager::PostRender: submitting terminated native draw callbacks\n");
+    DALI_TIME_CHECKER_SCOPE(gTimeCheckerFilter, "DALI_POST_RENDER_TERMINATED_NATIVE_DRAW");
+
     // We can assume that FrameBuffer already create render targets before.
     mImpl->terminatedNativeDrawManager.SubmitAllTerminatedRenderCallback();
   }
 
   if(!mImpl->commandBufferSubmitted)
   {
+    DALI_TIME_CHECKER_SCOPE(gTimeCheckerFilter, "DALI_POST_RENDER_FLUSH_PENDING_TASKS");
+
     // Rendering is skipped but there may be pending tasks. Flush them.
     Graphics::SubmitInfo submitInfo;
     submitInfo.cmdBuffer.clear(); // Only flush
