@@ -7,6 +7,7 @@ SET(CAPI_LIB "dali")
 
 SET(TC_SOURCES
         utc-Dali-Actor.cpp
+        utc-Dali-ActorLanguage.cpp
         utc-Dali-AddOn.cpp
         utc-Dali-AlphaFunction.cpp
         utc-Dali-AngleAxis.cpp

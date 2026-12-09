@@ -1955,6 +1955,11 @@ public:
   }
 
   /**
+   * @copydoc Dali::Actor::LanguageChangedSignal()
+   */
+  Dali::Actor::LanguageChangedSignalType& LanguageChangedSignal();
+
+  /**
    * @copydoc DevelActor::OnRelayoutSignal()
    */
   DevelActor::OnRelayoutSignalType& OnRelayoutSignal()
@@ -2293,6 +2298,42 @@ public:
    * @return true if the actor inherits layout direction, false otherwise.
    */
   bool IsInheritLayoutDirectionEnabled() const;
+
+  /**
+   * @brief Sets the explicit language of the actor.
+   * @param[in] language The language; an empty string clears the explicit language
+   * @see Dali::Actor::SetLanguage()
+   */
+  void SetLanguage(ConstString language);
+
+  /**
+   * @brief Gets the explicit language of the actor.
+   * @return The explicit language, or an empty string if the actor has none
+   */
+  ConstString GetLanguage() const;
+
+  /**
+   * @copydoc Dali::Actor::GetEffectiveLanguage()
+   */
+  ConstString GetEffectiveLanguage() const;
+
+  /**
+   * @brief Queries whether the actor has an explicit language.
+   * @return True if the actor has an explicit language in the ActorLanguageTable
+   */
+  bool HasExplicitLanguage() const
+  {
+    return mHasExplicitLanguage;
+  }
+
+  /**
+   * @brief Queries whether the actor has a language changed signal.
+   * @return True if LanguageChangedSignal() has been called on the actor while a Core was running
+   */
+  bool HasLanguageSignal() const
+  {
+    return mHasLanguageSignal;
+  }
 
   /**
    * @brief Sets the update area hint of an actor.
@@ -2634,7 +2675,9 @@ protected:
   bool mDispatchTouchMotion : 1;         ///< Whether to send touch motion events or not.
   bool mDispatchHoverMotion : 1;         ///< Whether to send hover motion events or not.
   bool mIsRenderTaskMappingActor : 1;
-  bool mIgnored : 1; ///< Whether the actor is ignored or not.
+  bool mIgnored : 1;             ///< Whether the actor is ignored or not.
+  bool mHasExplicitLanguage : 1; ///< Whether the actor has an explicit language in the ActorLanguageTable.
+  bool mHasLanguageSignal : 1;   ///< Whether the actor has a language changed signal in the ActorLanguageTable.
 
   LayoutDirection::Type mLayoutDirection : 2; ///< Layout direction, Left to Right or Right to Left.
   DrawMode::Type        mDrawMode : 3;        ///< Cached: How the actor and its children should be drawn

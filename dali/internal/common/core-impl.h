@@ -24,6 +24,7 @@
 #include <dali/internal/common/owner-pointer.h>
 #include <dali/internal/event/common/object-registry-impl.h>
 #include <dali/internal/event/common/scene-impl.h>
+#include <dali/public-api/common/dali-string-view.h>
 #include <dali/public-api/common/dali-vector.h>
 #include <dali/public-api/object/ref-object.h>
 #include <dali/public-api/update/update-proxy.h>
@@ -51,6 +52,7 @@ struct TouchEvent;
 
 namespace Internal
 {
+class ActorLanguageTable;
 class NotificationManager;
 class AnimationPlaylist;
 class PropertyNotificationManager;
@@ -152,6 +154,11 @@ public:
    * @copydoc Dali::Integration::Core::SceneDestroyed()
    */
   void SceneDestroyed();
+
+  /**
+   * @copydoc Dali::Integration::Core::SetDefaultLanguage()
+   */
+  void SetDefaultLanguage(Dali::StringView language);
 
   /**
    * @copydoc Dali::Integration::Core::QueueEvent(const Integration::Event&)
@@ -375,6 +382,12 @@ private:
   AnimationPlaylist& GetAnimationPlaylist() const;
 
   /**
+   * @brief Gets the table of the actor languages.
+   * @return A reference to the actor language table
+   */
+  ActorLanguageTable& GetActorLanguageTable();
+
+  /**
    * @brief Returns GraphicsConfig
    * @return A reference to the GraphicsConfig struct.
    */
@@ -421,6 +434,8 @@ private:
 
   // The object registry
   ObjectRegistryPtr mObjectRegistry;
+
+  OwnerPointer<ActorLanguageTable> mActorLanguageTable; ///< Explicit languages, language signals and the default language of the actors
 
   Integration::RenderingBehavior mRenderingBehavior{Integration::RenderingBehavior::IF_REQUIRED}; ///< The current rendering behavior
 

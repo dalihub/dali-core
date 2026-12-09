@@ -79,6 +79,11 @@ void Core::SceneDestroyed()
   mImpl->SceneDestroyed();
 }
 
+void Core::SetDefaultLanguage(StringView language)
+{
+  mImpl->SetDefaultLanguage(language);
+}
+
 void Core::QueueEvent(const Event& event)
 {
   mImpl->QueueEvent(event);

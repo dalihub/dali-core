@@ -171,6 +171,11 @@ AnimationPlaylist& ThreadLocalStorage::GetAnimationPlaylist()
   return mCore->GetAnimationPlaylist();
 }
 
+ActorLanguageTable& ThreadLocalStorage::GetActorLanguageTable()
+{
+  return mCore->GetActorLanguageTable();
+}
+
 bool ThreadLocalStorage::IsBlendEquationSupported(Dali::BlendEquation::Type blendEquation)
 {
   return mCore->GetGraphicsConfig().IsBlendEquationSupported(blendEquation);
