@@ -32,7 +32,9 @@ void* ResolveInterface(const BaseHandle&, const uint8_t (&)[16])
 }
 } // namespace
 
-InterfacePtrAccess::InterfaceReference::InterfaceReference() noexcept = default;
+InterfacePtrAccess::InterfaceReference::InterfaceReference() noexcept
+{
+}
 
 InterfacePtrAccess::InterfaceReference::InterfaceReference(const BaseHandle& owner, const uint8_t (&id)[16])
 : mOwner(owner),
