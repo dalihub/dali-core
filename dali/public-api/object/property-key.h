@@ -44,7 +44,7 @@ struct DALI_CORE_API Property::Key
    * @brief The type of key
    * @SINCE_1_2.7
    */
-  enum Type
+  enum class Type
   {
     INDEX, ///< The key is a Property::Index @SINCE_1_2.7
     STRING ///< The key is a string @SINCE_1_2.7
