@@ -78,7 +78,7 @@ static NodePropertyFlags RenderableUpdateFlags = NodePropertyFlags::TRANSFORM | 
 class Node : public PropertyOwner, public NodeDataProvider
 {
 public:
-  using RenderTaskContainer = std::vector<RenderTask*>;
+  using RenderTaskContainer = SceneGraph::RenderTaskContainer;
 
   // Defaults
   static const ColorMode DEFAULT_COLOR_MODE;
@@ -887,18 +887,16 @@ public:
   void AddExclusiveRenderTask(RenderTask* renderTask)
   {
     EnsureRareData();
-    auto found = std::find(mRareData->mExclusiveRenderTasks.begin(), mRareData->mExclusiveRenderTasks.end(), renderTask);
-    if(found == mRareData->mExclusiveRenderTasks.end())
+    if(mRareData->mExclusiveRenderTasks.insert(renderTask).second)
     {
-      mRareData->mExclusiveRenderTasks.push_back(renderTask);
       SetUpdated(true);
     }
   }
 
   /**
-   * Remove a RenderTask from exclusive render task queue.
+   * Remove a RenderTask from the exclusive render task set.
    * The RenderTask cannot render this node if this node is exclusive to other RenderTasks.
-   * @param[in] renderTask The render-task to be removed from exclusive render task queue.
+   * @param[in] renderTask The render-task to be removed from the exclusive render task set.
    */
   void RemoveExclusiveRenderTask(RenderTask* renderTask)
   {
@@ -906,10 +904,8 @@ public:
     {
       return;
     }
-    auto found = std::find(mRareData->mExclusiveRenderTasks.begin(), mRareData->mExclusiveRenderTasks.end(), renderTask);
-    if(found != mRareData->mExclusiveRenderTasks.end())
+    if(mRareData->mExclusiveRenderTasks.erase(renderTask) != 0u)
     {
-      mRareData->mExclusiveRenderTasks.erase(found);
       SetUpdated(true);
     }
   }
@@ -933,8 +929,7 @@ public:
     {
       return false;
     }
-    auto found = std::find(mRareData->mExclusiveRenderTasks.begin(), mRareData->mExclusiveRenderTasks.end(), renderTask);
-    return found != mRareData->mExclusiveRenderTasks.end();
+    return mRareData->mExclusiveRenderTasks.find(renderTask) != mRareData->mExclusiveRenderTasks.end();
   }
 
   /**
