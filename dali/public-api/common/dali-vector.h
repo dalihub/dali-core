@@ -592,7 +592,8 @@ public: // API
     DALI_ASSERT_VECTOR((last <= End()) && (last >= Begin()) && "Iterator not inside vector");
     DALI_ASSERT_VECTOR((first <= last) && "first iterator greater than last");
 
-    return reinterpret_cast<Iterator>(VectorBase::Erase(reinterpret_cast<uint8_t*>(first), reinterpret_cast<uint8_t*>(last), VectorAlgorithms<BaseType, ItemType>::MoveOperations()));
+    VectorBase::Erase(reinterpret_cast<uint8_t*>(first), reinterpret_cast<uint8_t*>(last), VectorAlgorithms<BaseType, ItemType>::MoveOperations());
+    return first;
   }
 
   /**
