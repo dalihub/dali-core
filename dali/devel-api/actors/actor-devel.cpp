@@ -18,8 +18,10 @@
 // INTERNAL INCLUDES
 #include <dali/devel-api/actors/actor-devel.h>
 #include <dali/devel-api/actors/actor-enumerations-devel.h>
+#include <dali/integration-api/string-utils.h>
 #include <dali/internal/event/actors/actor-coords.h>
 #include <dali/internal/event/actors/actor-impl.h>
+#include <dali/internal/event/actors/actor-language-table.h>
 
 namespace DALI_NAMESPACE
 {
@@ -119,6 +121,13 @@ Vector3 GetTargetSize(const Actor& actor)
 Vector3 GetNaturalSize(const Actor& actor)
 {
   return GetImplementation(actor).GetNaturalSize();
+}
+
+StringView GetInheritedLanguage(const Actor& actor)
+{
+  const auto&                         impl  = GetImplementation(actor);
+  const Internal::ActorLanguageTable* table = Internal::ActorLanguageTable::Get();
+  return table ? Integration::ToDaliStringView(table->GetInheritedLanguage(impl).GetStringView()) : StringView();
 }
 
 void Add(Actor actor, Actor child)

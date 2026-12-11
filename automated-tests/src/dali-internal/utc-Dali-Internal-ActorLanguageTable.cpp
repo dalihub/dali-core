@@ -16,6 +16,7 @@
  */
 
 #include <dali-test-suite-utils.h>
+#include <dali/devel-api/actors/actor-devel.h>
 #include <dali/integration-api/core.h>
 #include <dali/public-api/dali-core.h>
 
@@ -236,6 +237,33 @@ int UtcDaliInternalActorLanguageTableGetN(void)
     DALI_TEST_CHECK(Internal::ActorLanguageTable::Get() != nullptr);
   }
   DALI_TEST_CHECK(Internal::ActorLanguageTable::Get() == nullptr);
+
+  END_TEST;
+}
+
+int UtcDaliInternalActorLanguageTableInheritedQueryP(void)
+{
+  TestApplication application;
+  tet_infoline("Testing that inherited language queries do not create table entries or signals");
+
+  Internal::ActorLanguageTable* table  = Internal::ActorLanguageTable::Get();
+  Dali::Actor                  parent = Dali::Actor::New();
+  Dali::Actor                  child  = Dali::Actor::New();
+  parent.Add(child);
+  for(unsigned int i = 0; i < 3u; ++i)
+  {
+    DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child).Empty());
+  }
+  DALI_TEST_EQUALS(table->GetExplicitLanguageCount(), 0u, TEST_LOCATION);
+  DALI_TEST_EQUALS(table->GetLanguageSignalCount(), 0u, TEST_LOCATION);
+
+  parent.SetLanguage("ko_KR");
+  DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child) == "ko_KR");
+  DALI_TEST_EQUALS(table->GetExplicitLanguageCount(), 1u, TEST_LOCATION);
+  DALI_TEST_EQUALS(table->GetLanguageSignalCount(), 0u, TEST_LOCATION);
+  DALI_TEST_EQUALS(table->GetDifferentLastNotifiedCount(), 0u, TEST_LOCATION);
+  DALI_TEST_CHECK(!GetImplementation(child).HasExplicitLanguage());
+  DALI_TEST_CHECK(!GetImplementation(child).HasLanguageSignal());
 
   END_TEST;
 }

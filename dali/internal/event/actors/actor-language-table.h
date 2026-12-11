@@ -78,6 +78,13 @@ public:
   ConstString GetExplicitLanguage(const Actor& actor) const;
 
   /**
+   * @brief Gets the first explicit language from the actor up through its ancestors.
+   * @param[in] actor The actor, included in the search
+   * @return The explicit language, or an empty string if none is set
+   */
+  ConstString GetInheritedLanguage(const Actor& actor) const;
+
+  /**
    * @brief Gets the effective language of an actor: the first explicit language from the actor up through
    * its ancestors, or the default language.
    * @param[in] actor The actor
@@ -162,6 +169,11 @@ public:
   }
 
 private:
+  /**
+   * @brief Finds the nearest explicit language, or returns the supplied fallback.
+   */
+  ConstString FindLanguage(const Actor& actor, ConstString fallback) const;
+
   struct SignalEntry
   {
     Dali::Actor::LanguageChangedSignalType changedSignal;        ///< The signal of the actor
