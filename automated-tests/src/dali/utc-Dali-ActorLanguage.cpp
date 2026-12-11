@@ -1534,3 +1534,175 @@ int UtcDaliCoreSetDefaultLanguageP(void)
   records.clear();
   END_TEST;
 }
+
+int UtcDaliDevelActorGetInheritedLanguageP(void)
+{
+  TestApplication application;
+  tet_infoline("Testing the nearest explicit language, including self");
+  application.GetCore().SetDefaultLanguage("ko_KR");
+
+  Actor root   = Actor::New();
+  Actor parent = Actor::New();
+  Actor child  = Actor::New();
+  root.Add(parent);
+  parent.Add(child);
+  application.GetScene().Add(root);
+
+  DALI_TEST_CHECK(child.GetLanguage().Empty());
+  DALI_TEST_EQUALS(child.GetEffectiveLanguage(), "ko_KR", TEST_LOCATION);
+  DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child).Empty());
+
+  root.SetLanguage("zh_CN");
+  DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child) == "zh_CN");
+  parent.SetLanguage("ja_JP");
+  root.SetLanguage("ko_KR");
+  DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child) == "ja_JP");
+  DALI_TEST_CHECK(child.GetLanguage().Empty());
+  DALI_TEST_EQUALS(child.GetEffectiveLanguage(), "ja_JP", TEST_LOCATION);
+
+  child.SetLanguage("en_US");
+  DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child) == "en_US");
+  child.SetLanguage("");
+  DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child) == "ja_JP");
+  parent.SetLanguage("zh_CN");
+  DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child) == "zh_CN");
+  parent.SetLanguage("");
+  DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child) == "ko_KR");
+  root.SetLanguage("");
+  DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child).Empty());
+  child.SetLanguage("ko_KR");
+  DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child) == "ko_KR");
+  child.SetLanguage("");
+  DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child).Empty());
+
+  END_TEST;
+}
+
+int UtcDaliDevelActorGetInheritedLanguageDefaultP(void)
+{
+  TestApplication application;
+  tet_infoline("Testing explicit language equal to the default without changing public signals");
+  application.GetCore().SetDefaultLanguage("ko_KR");
+
+  Actor parent = Actor::New();
+  Actor child  = Actor::New();
+  parent.Add(child);
+  application.GetScene().Add(parent);
+  std::vector<LanguageRecord> records;
+  child.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
+
+  parent.SetLanguage("ko_KR");
+  DALI_TEST_CHECK(child.GetLanguage().Empty());
+  DALI_TEST_EQUALS(child.GetEffectiveLanguage(), "ko_KR", TEST_LOCATION);
+  DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child) == "ko_KR");
+  parent.SetLanguage("");
+  DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child).Empty());
+  DALI_TEST_EQUALS(child.GetEffectiveLanguage(), "ko_KR", TEST_LOCATION);
+  DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
+
+  parent.SetLanguage("ko_KR");
+  application.GetCore().SetDefaultLanguage("ja_JP");
+  DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child) == "ko_KR");
+  DALI_TEST_EQUALS(child.GetEffectiveLanguage(), "ko_KR", TEST_LOCATION);
+  DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
+
+  parent.SetLanguage("");
+  DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child).Empty());
+  DALI_TEST_EQUALS(child.GetEffectiveLanguage(), "ja_JP", TEST_LOCATION);
+  application.GetCore().SetDefaultLanguage("ko_KR");
+  DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child).Empty());
+  DALI_TEST_EQUALS(child.GetEffectiveLanguage(), "ko_KR", TEST_LOCATION);
+  DALI_TEST_EQUALS(records.size(), 2u, TEST_LOCATION);
+
+  END_TEST;
+}
+
+int UtcDaliDevelActorGetInheritedLanguageOffSceneP(void)
+{
+  TestApplication application;
+  tet_infoline("Testing immediate hierarchy queries off scene, including reparent and detach");
+
+  Actor first  = Actor::New();
+  Actor second = Actor::New();
+  Actor parent = Actor::New();
+  Actor child  = Actor::New();
+  first.SetLanguage("ja_JP");
+  second.SetLanguage("zh_CN");
+  first.Add(parent);
+  parent.Add(child);
+  DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child) == "ja_JP");
+  child.SetLanguage("ko_KR");
+  DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child) == "ko_KR");
+  child.SetLanguage("");
+
+  std::vector<LanguageRecord> records;
+  child.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
+  parent.Unparent();
+  DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child).Empty());
+  DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
+  second.Add(parent);
+  DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child) == "zh_CN");
+  child.Unparent();
+  DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child).Empty());
+
+  // Explicit languages elsewhere in Core are not inherited by an unrelated actor.
+  DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(Actor::New()).Empty());
+
+  END_TEST;
+}
+
+int UtcDaliDevelActorGetInheritedLanguageViewP(void)
+{
+  TestApplication application;
+  tet_infoline("Testing raw language values and the lifetime of the returned view");
+
+  Actor      child = Actor::New();
+  StringView original;
+  {
+    Actor parent = Actor::New();
+    parent.Add(child);
+    parent.SetLanguage("ja_JP");
+    original = DevelActor::GetInheritedLanguage(child);
+    parent.SetLanguage("ja_JP");
+    DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child) == "ja_JP");
+    for(const char* language : {"ja-jp", "ja_JP.UTF-8", "not a language"})
+    {
+      parent.SetLanguage(language);
+      DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child) == language);
+      DALI_TEST_CHECK(original == "ja_JP");
+    }
+  }
+  DALI_TEST_CHECK(!child.GetParent());
+  DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child).Empty());
+  child.Reset();
+  DALI_TEST_CHECK(original == "ja_JP");
+
+  END_TEST;
+}
+
+int UtcDaliDevelActorGetInheritedLanguageWithoutCoreP(void)
+{
+  tet_infoline("Testing the inherited language query after Core destruction");
+  Actor actor;
+  {
+    TestApplication application;
+    actor = Actor::New();
+    actor.SetLanguage("ja_JP");
+    DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(actor) == "ja_JP");
+  }
+  DALI_TEST_CHECK(actor.GetLanguage().Empty());
+  DALI_TEST_CHECK(actor.GetEffectiveLanguage().Empty());
+  DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(actor).Empty());
+
+  END_TEST;
+}
+
+int UtcDaliDevelActorGetInheritedLanguageN(void)
+{
+  TestApplication application;
+  tet_infoline("Testing the inherited language query with an uninitialized handle");
+  Actor actor;
+  DALI_TEST_ASSERTION(DevelActor::GetInheritedLanguage(actor), "actor");
+
+  END_TEST;
+}

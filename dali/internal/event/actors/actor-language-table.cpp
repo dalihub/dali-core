@@ -74,9 +74,9 @@ ConstString ActorLanguageTable::GetExplicitLanguage(const Actor& actor) const
   return (iter != mExplicitLanguages.end()) ? iter->second : ConstString();
 }
 
-ConstString ActorLanguageTable::GetEffectiveLanguage(const Actor& actor) const
+ConstString ActorLanguageTable::FindLanguage(const Actor& actor, ConstString fallback) const
 {
-  // Without any explicit language, every actor uses the default language.
+  // Without any explicit language, no parent traversal is needed.
   if(!mExplicitLanguages.empty())
   {
     for(const Actor* current = &actor; current != nullptr; current = current->GetParent())
@@ -87,7 +87,17 @@ ConstString ActorLanguageTable::GetEffectiveLanguage(const Actor& actor) const
       }
     }
   }
-  return mDefaultLanguage;
+  return fallback;
+}
+
+ConstString ActorLanguageTable::GetInheritedLanguage(const Actor& actor) const
+{
+  return FindLanguage(actor, ConstString());
+}
+
+ConstString ActorLanguageTable::GetEffectiveLanguage(const Actor& actor) const
+{
+  return FindLanguage(actor, mDefaultLanguage);
 }
 
 Dali::Actor::LanguageChangedSignalType& ActorLanguageTable::LanguageChangedSignal(Actor& actor)
