@@ -23,7 +23,7 @@ Core API unit TC (%{name})
 
 %define PREFIX "%{_libdir}/%{name}"
 
-export LDFLAGS+="-Wl,--rpath=%{PREFIX} -Wl,--as-needed"
+export LDFLAGS="${LDFLAGS} -Wl,--rpath=%{PREFIX} -Wl,--as-needed"
 cd automated-tests
 cmake . -DMODULE="%{MODULE_NAME}" -DCMAKE_INSTALL_PREFIX=%{_prefix}
 
