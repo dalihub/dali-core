@@ -56,7 +56,6 @@ SET(TC_SOURCES
         utc-Dali-KeyEvent.cpp
         utc-Dali-Layer.cpp
         utc-Dali-LocaleNumericGuard.cpp
-        utc-Dali-LocklessBuffer.cpp
         utc-Dali-LongPressGestureDetector.cpp
         utc-Dali-LongPressGestureRecognizer.cpp
         utc-Dali-ManagedOpenHashMap.cpp
