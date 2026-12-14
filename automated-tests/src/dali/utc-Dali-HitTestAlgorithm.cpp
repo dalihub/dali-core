@@ -713,6 +713,34 @@ int UtcDaliHitTestAlgorithmOrder1(void)
   HitTest(scene, stageSize / 2.0f, results, &DefaultIsActorTouchableFunction);
   DALI_TEST_CHECK(results.actor == green);
 
+  offRenderTask.SetInputEnabled(false);
+  offRenderTask.SetFrameBuffer(FrameBuffer());
+  results = HitTestAlgorithm::Results();
+  HitTest(scene, stageSize / 2.0f, results, &DefaultIsActorTouchableFunction);
+  DALI_TEST_CHECK(results.actor == blue);
+
+  offRenderTask.SetFrameBuffer(renderTarget);
+  offRenderTask.SetInputEnabled(true);
+  results = HitTestAlgorithm::Results();
+  HitTest(scene, stageSize / 2.0f, results, &DefaultIsActorTouchableFunction);
+  DALI_TEST_CHECK(results.actor == green);
+
+  Actor emptyMappingActor;
+  offRenderTask.SetScreenToFrameBufferMappingActor(emptyMappingActor);
+  results = HitTestAlgorithm::Results();
+  HitTest(scene, stageSize / 2.0f, results, &DefaultIsActorTouchableFunction);
+  DALI_TEST_CHECK(results.actor == green);
+
+  offRenderTask.SetScreenToFrameBufferMappingActor(blue);
+  results = HitTestAlgorithm::Results();
+  HitTest(scene, stageSize / 2.0f, results, &DefaultIsActorTouchableFunction);
+  DALI_TEST_CHECK(results.actor == green);
+
+  renderTaskList.RemoveTask(offRenderTask);
+  results = HitTestAlgorithm::Results();
+  HitTest(scene, stageSize / 2.0f, results, &DefaultIsActorTouchableFunction);
+  DALI_TEST_CHECK(results.actor == green);
+
   END_TEST;
 }
 
@@ -2007,6 +2035,58 @@ int UtcDaliHitTestAlgorithmFboSharedExclusiveSource(void)
 
   tet_printf("hit name : %s\n", results.actor.GetProperty(Dali::Actor::Property::NAME).Get<String>().CStr());
   DALI_TEST_CHECK(results.actor == mappingActor);
+
+  END_TEST;
+}
+
+int UtcDaliHitTestAlgorithmDestroyedMappingActor(void)
+{
+  TestApplication          application;
+  Dali::Integration::Scene scene(application.GetScene());
+  const Vector2            stageSize(scene.GetSize());
+
+  Actor blue = Actor::New();
+  blue.SetProperty(Actor::Property::PIVOT, Pivot::CENTER);
+  blue.SetProperty(Actor::Property::PARENT_ORIGIN, ParentOrigin::CENTER);
+  blue.SetProperty(Actor::Property::SIZE, stageSize);
+  scene.Add(blue);
+
+  Actor green = Actor::New();
+  green.SetProperty(Actor::Property::PIVOT, Pivot::CENTER);
+  green.SetProperty(Actor::Property::PARENT_ORIGIN, ParentOrigin::CENTER);
+  green.SetProperty(Actor::Property::SIZE, stageSize);
+  scene.Add(green);
+
+  CameraActor camera = CameraActor::New(stageSize);
+  camera.SetProperty(Actor::Property::PIVOT, Pivot::CENTER);
+  camera.SetProperty(Actor::Property::PARENT_ORIGIN, ParentOrigin::CENTER);
+  scene.Add(camera);
+
+  RenderTask task = scene.GetRenderTaskList().CreateTask();
+  task.SetSourceActor(green);
+  task.SetCameraActor(camera);
+  task.SetExclusive(true);
+  task.SetInputEnabled(true);
+
+  Actor mappingActor = Actor::New(); // Never added to the scene; the task holds it weakly.
+  task.SetScreenToFrameBufferMappingActor(mappingActor);
+  Texture     texture = Texture::New(TextureType::TEXTURE_2D, Pixel::RGBA8888, unsigned(stageSize.width), unsigned(stageSize.height));
+  FrameBuffer buffer  = FrameBuffer::New(static_cast<uint32_t>(stageSize.width), static_cast<uint32_t>(stageSize.height), FrameBuffer::Attachment::DEPTH);
+  buffer.AttachColorTexture(texture);
+  task.SetFrameBuffer(buffer);
+
+  application.SendNotification();
+  application.Render(10);
+
+  HitTestAlgorithm::Results results;
+  HitTest(scene, stageSize * 0.5f, results, &DefaultIsActorTouchableFunction);
+  DALI_TEST_CHECK(results.actor == blue);
+
+  mappingActor.Reset();
+  DALI_TEST_CHECK(!task.GetScreenToFrameBufferMappingActor());
+  results = HitTestAlgorithm::Results();
+  HitTest(scene, stageSize * 0.5f, results, &DefaultIsActorTouchableFunction);
+  DALI_TEST_CHECK(results.actor == green);
 
   END_TEST;
 }
