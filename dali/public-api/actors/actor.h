@@ -576,7 +576,6 @@ public:
        * @SINCE_2_5.38
        */
       COLOR_MULTIPLIER_ALPHA,
-      COLOR_ALPHA = COLOR_MULTIPLIER_ALPHA, ///< Temporary alias for VD native-home.
 
       /**
        * @brief The opacity of the actor.
