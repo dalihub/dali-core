@@ -7,6 +7,7 @@ SET(CAPI_LIB "dali")
 
 SET(TC_SOURCES
         utc-Dali-Actor.cpp
+        utc-Dali-ActorLanguage.cpp
         utc-Dali-AddOn.cpp
         utc-Dali-AlphaFunction.cpp
         utc-Dali-AngleAxis.cpp
@@ -55,7 +56,6 @@ SET(TC_SOURCES
         utc-Dali-KeyEvent.cpp
         utc-Dali-Layer.cpp
         utc-Dali-LocaleNumericGuard.cpp
-        utc-Dali-LocklessBuffer.cpp
         utc-Dali-LongPressGestureDetector.cpp
         utc-Dali-LongPressGestureRecognizer.cpp
         utc-Dali-ManagedOpenHashMap.cpp

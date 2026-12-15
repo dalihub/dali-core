@@ -74,9 +74,8 @@ struct HitResult
 
 struct HitCommonInformation
 {
-  const RenderTaskList&                       taskList;
-  std::unordered_map<uint32_t, RenderTaskPtr> mappingActors;
-  LayerList&                                  layers;
+  const RenderTaskList& taskList;
+  LayerList&            layers;
 };
 
 /**
@@ -355,15 +354,20 @@ bool IsHitClipped(const Actor&                actor,
   return false;
 }
 
-RenderTaskPtr GetFboRenderTask(std::shared_ptr<HitResult> hitResult, std::unordered_map<uint32_t, RenderTaskPtr>& mappingActors)
+RenderTaskPtr GetFboRenderTask(std::shared_ptr<HitResult> hitResult, const RenderTaskList& taskList)
 {
   RenderTaskPtr fboRenderTask = nullptr;
   if(hitResult->mHitType == HitType::HIT_MAPPING_ACTOR)
   {
-    auto iter = mappingActors.find(hitResult->mActor->GetId());
+    const auto& mappingActors = taskList.GetMappingActorTasks();
+    auto        iter          = mappingActors.find(hitResult->mActor->GetId());
     if(iter != mappingActors.end())
     {
-      fboRenderTask = iter->second;
+      Dali::Actor mappingActor = iter->second->GetScreenToFrameBufferMappingActor();
+      if(iter->second->GetFrameBuffer() && mappingActor && &GetImplementation(mappingActor) == hitResult->mActor)
+      {
+        fboRenderTask = RenderTaskPtr(iter->second);
+      }
     }
   }
   return fboRenderTask;
@@ -513,7 +517,7 @@ bool HitTestActorRecursively(std::vector<std::shared_ptr<HitResult>>& hitResultL
     return false;
   }
 
-  RenderTaskPtr fboRenderTask = GetFboRenderTask(hitResultOfThisActor, hitCommonInformation.mappingActors);
+  RenderTaskPtr fboRenderTask = GetFboRenderTask(hitResultOfThisActor, hitCommonInformation.taskList);
   if(fboRenderTask)
   {
     if(HitTestFbo(hitResultList, hitResultOfThisActor, fboRenderTask, hitCommonInformation, hitCheck))
@@ -761,20 +765,6 @@ bool ConvertScreenCoordinates(Vector2& convertedScreenCoordinates, const Vector2
   return true;
 }
 
-void CollectMappingActors(RenderTaskList::RenderTaskContainer& tasks, std::unordered_map<uint32_t, RenderTaskPtr>& mappingActors)
-{
-  RenderTaskList::RenderTaskContainer::reverse_iterator endIter = tasks.rend();
-  for(RenderTaskList::RenderTaskContainer::reverse_iterator iter = tasks.rbegin(); endIter != iter; ++iter)
-  {
-    RenderTask& renderTask = *iter->Get();
-    if(renderTask.GetFrameBuffer() && renderTask.GetScreenToFrameBufferMappingActor())
-    {
-      uint32_t mappingActorId       = renderTask.GetScreenToFrameBufferMappingActor().GetProperty<int32_t>(Dali::Actor::Property::ID);
-      mappingActors[mappingActorId] = RenderTaskPtr(&renderTask);
-    }
-  }
-}
-
 /**
  * Iterate through the RenderTaskList and perform hit testing.
  *
@@ -797,8 +787,7 @@ bool HitTestRenderTaskList(const Vector2&                                 sceneS
   bool                                 isHitSucceeded = false;
   RenderTaskList::RenderTaskContainer& tasks          = taskList.GetTasks();
 
-  HitCommonInformation hitCommonInformation{taskList, std::unordered_map<uint32_t, RenderTaskPtr>(), layers};
-  CollectMappingActors(tasks, hitCommonInformation.mappingActors);
+  HitCommonInformation hitCommonInformation{taskList, layers};
 
   RenderTaskList::RenderTaskContainer::reverse_iterator endIter = tasks.rend();
   for(RenderTaskList::RenderTaskContainer::reverse_iterator iter = tasks.rbegin(); endIter != iter; ++iter)

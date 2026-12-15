@@ -32,6 +32,7 @@ namespace DALI_NAMESPACE
 namespace Internal
 {
 class Actor;
+class ActorLanguageTable;
 
 class ActorParentImpl : public ActorParent
 {
@@ -281,6 +282,17 @@ public:
    * @param[in] direction New layout direction.
    */
   void InheritLayoutDirectionRecursively(Dali::LayoutDirection::Type direction, bool set = false);
+
+  /**
+   * @brief Collects the actors whose language changed signal has not been notified of @p language.
+   *
+   * Visits this actor and its descendants, skipping descendants that have an explicit language together
+   * with their subtrees. No callback is called during the traversal.
+   * @param[in] table The language table
+   * @param[in] language The effective language of this actor
+   * @param[out] changedActors On return, the actors to notify, in depth-first pre-order
+   */
+  void CollectLanguageChanges(const ActorLanguageTable& table, ConstString language, ActorContainer& changedActors);
 
   /**
    * @brief Recursively emits the visibility-changed-signal on the actor tree.

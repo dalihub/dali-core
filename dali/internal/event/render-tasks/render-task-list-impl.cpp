@@ -22,6 +22,7 @@
 #include <algorithm>
 
 // INTERNAL INCLUDES
+#include <dali/integration-api/trace.h>
 #include <dali/internal/event/actors/camera-actor-impl.h>
 #include <dali/internal/event/actors/layer-impl.h>
 #include <dali/internal/event/common/event-thread-services.h>
@@ -52,6 +53,7 @@ typedef std::vector<ForwardOffScreenRenderableSubTree>  OffScreenRenderableData;
 namespace
 {
 static constexpr uint32_t ORDER_INDEX_OVERLAY_RENDER_TASK = INT32_MAX;
+DALI_INIT_TRACE_FILTER(gTraceFilter, DALI_TRACE_PERFORMANCE_MARKER, false);
 
 void EraseExclusiveTask(RenderTask* task, std::vector<RenderTask*>& tasks)
 {
@@ -82,6 +84,7 @@ RenderTaskPtr RenderTaskList::CreateTask(Actor* sourceActor, CameraActor* camera
 {
   RenderTaskPtr task = RenderTask::New(sourceActor, cameraActor, *this);
   mTasks.push_back(task);
+  InvalidateMappingActorTasks();
 
   if(isOverlayTask)
   {
@@ -120,6 +123,7 @@ void RenderTaskList::RemoveTask(Internal::RenderTask& task)
       this->UnmapNotifier(task.GetRenderTaskSceneObject());
 
       // delete the task
+      InvalidateMappingActorTasks();
       mTasks.erase(iter);
 
       task.RemoveRenderTaskSceneObject(*this);
@@ -150,6 +154,40 @@ RenderTaskPtr RenderTaskList::GetOverlayTask() const
     overlayRenderTask = mOverlayRenderTask;
   }
   return overlayRenderTask;
+}
+
+const RenderTaskList::MappingActorTaskMap& RenderTaskList::GetMappingActorTasks() const
+{
+  if(mMappingActorTasksDirty)
+  {
+    {
+      DALI_TRACE_SCOPE(gTraceFilter, "DALI_RENDER_TASK_LIST_COLLECT_MAPPING_ACTORS");
+      for(auto iter = mTasks.rbegin(); iter != mTasks.rend(); ++iter)
+      {
+        RenderTask& task = *iter->Get();
+        if(task.GetFrameBuffer())
+        {
+          Dali::Actor mappingActor = task.GetScreenToFrameBufferMappingActor();
+          if(mappingActor)
+          {
+            const uint32_t mappingActorId      = mappingActor.GetProperty<int32_t>(Dali::Actor::Property::ID);
+            mMappingActorTasks[mappingActorId] = &task;
+          }
+        }
+      }
+    }
+    mMappingActorTasksDirty = false;
+  }
+  return mMappingActorTasks;
+}
+
+void RenderTaskList::InvalidateMappingActorTasks()
+{
+  mMappingActorTasksDirty = true;
+  if(!mMappingActorTasks.empty())
+  {
+    decltype(mMappingActorTasks)().swap(mMappingActorTasks);
+  }
 }
 
 void RenderTaskList::UpdateExclusiveRegistration(RenderTask* task, bool exclusive)
@@ -256,9 +294,11 @@ void RenderTaskList::SortTasks()
   {
     return;
   }
+  DALI_TRACE_SCOPE(gTraceFilter, "DALI_RENDER_TASK_LIST_SORT");
 
   std::stable_sort(mTasks.begin(), mTasks.end(), [](RenderTaskPtr first, RenderTaskPtr second) -> bool
   { return first->GetOrderIndex() < second->GetOrderIndex(); });
+  InvalidateMappingActorTasks();
 
   OwnerPointer<std::vector<const SceneGraph::RenderTask*>> sortedTasks(new std::vector<const SceneGraph::RenderTask*>());
   for(auto&& task : mTasks)

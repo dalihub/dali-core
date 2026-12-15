@@ -21,6 +21,7 @@
 #include <dali/devel-api/actors/layer-devel.h>
 #include <dali/devel-api/common/vector-wrapper.h>
 #include <dali/internal/event/actors/actor-impl.h>
+#include <dali/internal/event/actors/actor-language-table.h>
 #include <dali/internal/event/common/scene-impl.h>
 #include <dali/internal/event/render-tasks/render-task-list-impl.h>
 #include <dali/public-api/common/dali-utility.h>
@@ -138,6 +139,18 @@ void ActorParentImpl::AddChild(Actor& child, bool notify, Actor* insertRelativeT
       if(mOwner.RelayoutDependentOnChildren())
       {
         mOwner.RelayoutRequest();
+      }
+
+      // Notify the language changes of the attached subtree once the attach is complete, so that callbacks
+      // see the final parent, scene connection and layout direction. If a callback above moved the child,
+      // that attach has notified it; if a callback removed it, removal is not notified. A child with its own
+      // language is not visited, since the attach changes no effective language in its subtree.
+      ActorLanguageTable* languageTable = ActorLanguageTable::Get();
+      if(languageTable && languageTable->IsTraversalRequired() && child.GetParent() == &mOwner && !child.HasExplicitLanguage())
+      {
+        ActorContainer changedActors;
+        child.mParentImpl.CollectLanguageChanges(*languageTable, languageTable->GetEffectiveLanguage(child), changedActors);
+        languageTable->Emit(changedActors);
       }
     }
   }
@@ -708,6 +721,26 @@ void ActorParentImpl::InheritLayoutDirectionRecursively(Dali::LayoutDirection::T
       for(const auto& child : *mChildren)
       {
         child->mParentImpl.InheritLayoutDirectionRecursively(direction);
+      }
+    }
+  }
+}
+
+void ActorParentImpl::CollectLanguageChanges(const ActorLanguageTable& table, ConstString language, ActorContainer& changedActors)
+{
+  if(mOwner.HasLanguageSignal() && table.GetLastNotifiedLanguage(mOwner) != language)
+  {
+    changedActors.push_back(ActorPtr(&mOwner));
+  }
+
+  if(mChildren)
+  {
+    for(const auto& child : *mChildren)
+    {
+      // A child with its own language keeps its effective language, and so does its subtree.
+      if(!child->HasExplicitLanguage())
+      {
+        child->mParentImpl.CollectLanguageChanges(table, language, changedActors);
       }
     }
   }

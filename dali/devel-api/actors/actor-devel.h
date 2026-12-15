@@ -492,6 +492,19 @@ DALI_CORE_API Vector3 GetTargetSize(const Actor& actor);
 DALI_CORE_API Vector3 GetNaturalSize(const Actor& actor);
 
 /**
+ * @brief Gets the nearest explicit language, including the actor itself.
+ *
+ * Searches the actor and then its ancestors, preserving the stored raw language.
+ * Unlike Actor::GetEffectiveLanguage(), this does not fall back to the system language.
+ * @param[in] actor The actor to query
+ * @return A non-owning view of the explicit language, or an empty view if none is set or no Core is running
+ * @pre The actor has been initialized.
+ * @note The view remains valid while Core is running, including after language changes
+ * or actor destruction.
+ */
+DALI_CORE_API StringView GetInheritedLanguage(const Actor& actor);
+
+/**
  * @brief Like Dali::Actor::Add() but also allows Layers to be added as children.
  *
  * We want to stop the application from adding layers as children, but internally this is needed
