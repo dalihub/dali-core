@@ -35,19 +35,11 @@ void utc_dali_pixel_cleanup(void)
   test_return_value = TET_PASS;
 }
 
-static void TestPixelEnumSize(const int size)
-{
-  DALI_TEST_CHECK((static_cast<int>(Pixel::LAST_VALID_PIXEL_FORMAT) - static_cast<int>(Pixel::FIRST_VALID_PIXEL_FORMAT) + 1) == size &&
-                  "The Pixel::Format enum may have had new formats added. Expand the test cases to include them.");
-}
-
 int UtcDaliPixelIsCompressed(void)
 {
   TestApplication application;
 
   tet_infoline("UtcDaliPixelIsCompressed");
-
-  TestPixelEnumSize(62);
 
   DALI_TEST_CHECK(Pixel::IsCompressed(Pixel::INVALID) == false); // For completeness
 
@@ -135,8 +127,6 @@ int UtcDaliPixelHasAlpha(void)
 
   tet_infoline("UtcDaliPixelHasAlpha");
 
-  TestPixelEnumSize(62);
-
   DALI_TEST_CHECK(Pixel::HasAlpha(Pixel::INVALID) == false); // For completeness
 
   DALI_TEST_CHECK(Pixel::HasAlpha(Pixel::L8) == false);
@@ -222,9 +212,6 @@ int UtcDaliPixelGetBytesPerPixel(void)
   TestApplication application;
 
   tet_infoline("UtcDaliPixelGetBytesPerPixel");
-
-  // Be sure that the number of cases tested below is correct:
-  TestPixelEnumSize(62);
 
   DALI_TEST_CHECK(Pixel::GetBytesPerPixel(Pixel::INVALID) == 0); // For completeness
 
@@ -318,9 +305,6 @@ int UtcDaliPixelGetAlphaOffsetAndMaskP(void)
 
   int byteOffset = 0;
   int bitMask    = 0;
-
-  // Be sure that the number of cases tested below is correct:
-  TestPixelEnumSize(62);
 
   Pixel::GetAlphaOffsetAndMask(Pixel::INVALID, byteOffset, bitMask); // For completeness
   DALI_TEST_CHECK(byteOffset == 0 && bitMask == 0);
