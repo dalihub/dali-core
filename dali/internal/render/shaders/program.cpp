@@ -254,6 +254,11 @@ void Program::SetGraphicsProgram(
 
 bool Program::GetUniform(const std::string_view& name, Hash hashedName, Hash hashedNameNoArray, Graphics::UniformInfo& out) const
 {
+  return GetUniformInBlock(name, hashedName, hashedNameNoArray, uint32_t(-1), out);
+}
+
+bool Program::GetUniformInBlock(const std::string_view& name, Hash hashedName, Hash hashedNameNoArray, uint32_t blockIndex, Graphics::UniformInfo& out) const
+{
   if(mReflection.empty())
   {
     return false;
@@ -284,7 +289,7 @@ bool Program::GetUniform(const std::string_view& name, Hash hashedName, Hash has
 
   for(const ReflectionUniformInfo& item : mReflection)
   {
-    if(item.hashValue == hash)
+    if(item.hashValue == hash && (blockIndex == uint32_t(-1) || item.uniformInfo.bufferIndex == blockIndex))
     {
       if(!item.hasCollision || item.uniformInfo.name == match)
       {

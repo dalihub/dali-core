@@ -166,7 +166,10 @@ ShaderPtr Shader::New(Dali::StringView                vertexShader,
   {
     if(uniformBlock)
     {
-      GetImplementation(uniformBlock).ConnectToShader(shader.Get(), strongConnection, false);
+      if(!GetImplementation(uniformBlock).ConnectToShader(shader.Get(), strongConnection, false))
+      {
+        DALI_LOG_ERROR("Duplicate uniform block name in Shader constructor.\n");
+      }
     }
   }
 
@@ -193,7 +196,10 @@ ShaderPtr Shader::New(Dali::Property::Value shaderMap, std::vector<Dali::Uniform
   {
     if(uniformBlock)
     {
-      GetImplementation(uniformBlock).ConnectToShader(shader.Get(), strongConnection, false);
+      if(!GetImplementation(uniformBlock).ConnectToShader(shader.Get(), strongConnection, false))
+      {
+        DALI_LOG_ERROR("Duplicate uniform block name in Shader constructor.\n");
+      }
     }
   }
 
@@ -347,8 +353,21 @@ void Shader::SetShaderProperty(const Dali::Property::Value& shaderMap)
   }
 }
 
+bool Shader::HasUniformBlockName(std::string_view name) const
+{
+  for(const auto* block : mConnectedUniformBlocks)
+  {
+    if(block->GetUniformBlockName() == name)
+    {
+      return true;
+    }
+  }
+  return false;
+}
+
 void Shader::ConnectUniformBlock(UniformBlock& uniformBlock, bool strongConnection, bool programCacheCleanRequired)
 {
+  mConnectedUniformBlocks.push_back(&uniformBlock);
   ++mConnectedUniformBlockCount;
   if(strongConnection)
   {
@@ -378,6 +397,9 @@ void Shader::ConnectUniformBlock(UniformBlock& uniformBlock, bool strongConnecti
 
 void Shader::DisconnectUniformBlock(UniformBlock& uniformBlock)
 {
+  auto connectedBlock = std::find(mConnectedUniformBlocks.begin(), mConnectedUniformBlocks.end(), &uniformBlock);
+  DALI_ASSERT_ALWAYS(connectedBlock != mConnectedUniformBlocks.end());
+  mConnectedUniformBlocks.erase(connectedBlock);
   --mConnectedUniformBlockCount;
   RemoveObserver(uniformBlock);
   for(auto iter = mStrongConnectedUniformBlockList.begin(); iter != mStrongConnectedUniformBlockList.end();)
@@ -423,6 +445,10 @@ void Shader::ObjectDestroyed(Object& object)
 
 Shader::~Shader()
 {
+  for(auto& block : mStrongConnectedUniformBlockList)
+  {
+    GetImplementation(block).ForgetDestroyedShader(this);
+  }
   if(DALI_UNLIKELY(!EventThreadServices::IsEventThread()))
   {
     DALI_LOG_ERROR("~Shader[%p] called from non-UI thread! something unknown issue will be happened!\n", this);

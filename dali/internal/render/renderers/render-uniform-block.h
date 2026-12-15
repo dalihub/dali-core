@@ -94,7 +94,7 @@ private:
     uint32_t arrayElementStride{0u}; ///< The stride for element of an array (0 - tightly packed)
     uint32_t matrixStride{0u};       ///< The stride for a matrix row
 
-    uint16_t uniformOffset{0u};
+    uint32_t uniformOffset{0u};
     State    state{State::INITIALIZE_REQUIRED};
   };
 
