@@ -25,6 +25,7 @@
 #include <dali/devel-api/common/vector-wrapper.h>
 #include <dali/integration-api/core-enumerations.h>
 #include <dali/public-api/common/dali-common.h>
+#include <dali/public-api/common/dali-string-view.h>
 #include <dali/public-api/math/rect.h>
 #include <dali/public-api/update/update-proxy.h>
 
@@ -295,6 +296,20 @@ public:
    * Notify Core that the scene will be destroyed.
    */
   void SceneDestroyed();
+
+  // Language
+
+  /**
+   * @brief Sets the default language of the actors.
+   *
+   * Core stores the language as given and does not interpret it. Actors that have no explicit language on
+   * themselves or their ancestors use it as their effective language (see Actor::GetEffectiveLanguage()).
+   * When the language changes, Actor::LanguageChangedSignal() is emitted on each actor whose effective language
+   * differs from the value last notified to it. The first non-empty language received is stored without emission.
+   * Multi-threading note: this method should be called from the main thread.
+   * @param[in] language The default language, e.g. "ko_KR"
+   */
+  void SetDefaultLanguage(StringView language);
 
   /**
    * Queue an event with Core.

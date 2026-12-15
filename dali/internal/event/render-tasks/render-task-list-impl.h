@@ -60,6 +60,7 @@ class RenderTaskList : public BaseObject, public CompleteNotificationInterface, 
 {
 public:
   using RenderTaskContainer = std::vector<RenderTaskPtr>;
+  using MappingActorTaskMap = std::unordered_map<uint32_t, RenderTask*>;
 
   /**
    * Create a RenderTaskList.
@@ -123,6 +124,17 @@ public:
   {
     return mTasks;
   }
+
+  /**
+   * Retrieve the cached mapping from actor IDs to framebuffer render tasks.
+   * Entries follow the same priority as reverse traversal of mTasks.
+   */
+  const MappingActorTaskMap& GetMappingActorTasks() const;
+
+  /**
+   * Mark the mapping cache stale after a task's framebuffer or mapping actor changes.
+   */
+  void InvalidateMappingActorTasks();
 
   /**
    * @brief Synchronize a task's exclusive source and mapping registrations.
@@ -264,6 +276,9 @@ private:
 
   RenderTaskContainer mTasks; ///< Reference counted render-tasks
   RenderTaskPtr       mOverlayRenderTask{nullptr};
+
+  mutable MappingActorTaskMap mMappingActorTasks;
+  mutable bool                mMappingActorTasksDirty{true};
 
   bool mIsRequestedToSortTask{false};
   bool mIsRequestedToReorderTask{false};

@@ -381,6 +381,7 @@ void RenderTask::SetFrameBuffer(FrameBufferPtr frameBuffer)
   }
 
   mFrameBuffer = frameBuffer;
+  mRenderTaskList.InvalidateMappingActorTasks();
   Render::FrameBuffer* renderFrameBufferPtr(nullptr);
   if(frameBuffer)
   {
@@ -428,6 +429,7 @@ void RenderTask::SetScreenToFrameBufferMappingActor(Dali::Actor& mappingActor)
       GetImplementation(oldInputMappingActor).SetIsRenderTaskMappingActor(false);
     }
     mInputMappingActor.Reset();
+    mRenderTaskList.InvalidateMappingActorTasks();
     if(GetRenderTaskSceneObject())
     {
       mRenderTaskList.UpdateExclusiveRegistration(this, mExclusive);
@@ -442,6 +444,7 @@ void RenderTask::SetScreenToFrameBufferMappingActor(Dali::Actor& mappingActor)
   }
 
   mInputMappingActor = WeakHandle<Dali::Actor>(mappingActor);
+  mRenderTaskList.InvalidateMappingActorTasks();
   GetImplementation(mappingActor).SetIsRenderTaskMappingActor(true);
   if(GetRenderTaskSceneObject())
   {

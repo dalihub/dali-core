@@ -1979,3 +1979,103 @@ int UtcDaliVisualRendererDifferentEffectiveScalePropertyName(void)
 
   END_TEST;
 }
+
+namespace
+{
+/**
+ * A constraint functor which records the order in which the constrained renderers are updated.
+ */
+struct UpdateOrderRecorder
+{
+  UpdateOrderRecorder(std::string& order, int id)
+  : mOrder(order),
+    mId(id)
+  {
+  }
+
+  void operator()(Vector2& /* current */, const PropertyInputContainer& /* inputs */)
+  {
+    if(!mOrder.empty())
+    {
+      mOrder += ' ';
+    }
+    mOrder += std::to_string(mId);
+  }
+
+  std::string& mOrder;
+  int          mId;
+};
+} // namespace
+
+int UtcDaliVisualRendererReorderKeepsUpdateOrderStable(void)
+{
+  TestApplication application;
+
+  tet_infoline("Test that reordering activated and deactivated visual renderers keeps the update order of each group stable");
+
+  Geometry geometry = CreateQuadGeometry();
+  Shader   shader   = CreateShader();
+
+  constexpr int RENDERER_COUNT = 6;
+
+  std::string                 updateOrder;
+  std::vector<VisualRenderer> renderers;
+  std::vector<Actor>          actors;
+
+  for(int i = 0; i < RENDERER_COUNT; ++i)
+  {
+    VisualRenderer renderer   = VisualRenderer::New(geometry, shader);
+    Constraint     constraint = Constraint::New<Vector2>(renderer, VisualRenderer::Property::TRANSFORM_OFFSET, UpdateOrderRecorder(updateOrder, i));
+    constraint.Apply();
+    renderers.push_back(renderer);
+
+    Actor actor = Actor::New();
+    application.GetScene().Add(actor);
+    actors.push_back(actor);
+  }
+
+  // Only the even renderers are attached to an actor. The odd ones are deactivated.
+  for(int i = 0; i < RENDERER_COUNT; i += 2)
+  {
+    actors[i].AddRenderer(renderers[i]);
+  }
+
+  // The hierarchy changed, so every renderer is updated in creation order.
+  application.SendNotification();
+  application.Render(0);
+  DALI_TEST_EQUALS(updateOrder, "0 1 2 3 4 5", TEST_LOCATION);
+
+  // The renderers are reordered, and only the activated ones are updated.
+  updateOrder.clear();
+  application.SendNotification();
+  application.Render(16);
+  DALI_TEST_EQUALS(updateOrder, "0 2 4", TEST_LOCATION);
+
+  // Change the hierarchy to update every renderer. The deactivated ones follow the activated ones, both in creation order.
+  Actor extraActor = Actor::New();
+  application.GetScene().Add(extraActor);
+
+  updateOrder.clear();
+  application.SendNotification();
+  application.Render(16);
+  DALI_TEST_EQUALS(updateOrder, "0 2 4 1 3 5", TEST_LOCATION);
+
+  // Deactivate renderer 2 and activate renderer 3 without changing the hierarchy.
+  actors[2].RemoveRenderer(renderers[2]);
+  actors[3].AddRenderer(renderers[3]);
+
+  updateOrder.clear();
+  application.SendNotification();
+  application.Render(16);
+  DALI_TEST_EQUALS(updateOrder, "0 4 3", TEST_LOCATION);
+
+  // Change the hierarchy again to update every renderer.
+  extraActor.Unparent();
+
+  updateOrder.clear();
+  application.SendNotification();
+  application.Render(16);
+  DALI_TEST_EQUALS(updateOrder, "0 4 3 2 1 5", TEST_LOCATION);
+
+  END_TEST;
+}

@@ -1159,29 +1159,12 @@ void UpdateManager::UpdateRenderers(PropertyOwnerContainer& postPropertyOwners)
       // Reset flag only here.
       mImpl->renderersReorderRequired = false;
 
-      // Move deactivated renderers to end, and activated renderers as front
-      // We should keep order stable.
+      // Move deactivated renderers to end, and activated renderers as front.
+      // Keep the relative order of each group stable.
       DALI_TRACE_BEGIN(gTraceFilter, "DALI_REORDER_RENDERERS");
-      decltype(mImpl->renderers) deactivatedRenderers;
-      for(auto iter = mImpl->renderers.Begin(); iter != mImpl->renderers.End();)
-      {
-        if((*iter)->IsObservingNodeDeactivated())
-        {
-          deactivatedRenderers.PushBack(mImpl->renderers.Release(iter));
-          // Note : we can use iter again since OwnerKeyContainer use linear memory pointer.
-        }
-        else
-        {
-          ++iter;
-        }
-      }
-      mImpl->activatedRendererCount = static_cast<uint32_t>(mImpl->renderers.Count());
-
-      while(!deactivatedRenderers.Empty())
-      {
-        auto endIter = deactivatedRenderers.End();
-        mImpl->renderers.PushBack(deactivatedRenderers.Release(--endIter));
-      }
+      auto activatedEnd             = std::stable_partition(mImpl->renderers.Begin(), mImpl->renderers.End(), [](const RendererKey& rendererKey)
+                  { return !rendererKey->IsObservingNodeDeactivated(); });
+      mImpl->activatedRendererCount = static_cast<uint32_t>(activatedEnd - mImpl->renderers.Begin());
       DALI_TRACE_END(gTraceFilter, "DALI_REORDER_RENDERERS");
     }
 

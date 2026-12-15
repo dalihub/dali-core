@@ -43,6 +43,7 @@ class PlatformAbstraction;
 namespace Internal
 {
 class Actor;
+class ActorLanguageTable;
 class Core;
 class NotificationManager;
 class ShaderFactory;
@@ -172,6 +173,12 @@ public:
    * @return A reference to the animation play list
    */
   AnimationPlaylist& GetAnimationPlaylist();
+
+  /**
+   * @brief Gets the table of the actor languages.
+   * @return A reference to the actor language table
+   */
+  ActorLanguageTable& GetActorLanguageTable();
 
   /**
    * @brief Returns whether the blend equation is supported in the system or not.

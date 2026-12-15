@@ -38,6 +38,7 @@
 #include <dali/integration-api/trace.h>
 
 #include <dali/internal/event/actors/actor-impl.h>
+#include <dali/internal/event/actors/actor-language-table.h>
 #include <dali/internal/event/animation/animation-playlist.h>
 #include <dali/internal/event/common/event-thread-services.h>
 #include <dali/internal/event/common/notification-manager.h>
@@ -209,6 +210,8 @@ Core::Core(RenderController&            renderController,
 
   mObjectRegistry = ObjectRegistry::New();
 
+  mActorLanguageTable = new ActorLanguageTable();
+
   mRelayoutController = IntrusivePtr<RelayoutController>(RelayoutController::New(mRenderController));
 
   mGestureEventProcessor = new GestureEventProcessor(*mUpdateManager, mRenderController);
@@ -264,6 +267,7 @@ Core::~Core()
   // Other classes - Don't care of destruct order.
   mShaderFactory.Reset();
   mRenderTaskProcessor.Reset();
+  mActorLanguageTable.Reset();
 }
 
 void Core::Initialize()
@@ -362,6 +366,13 @@ void Core::SceneDestroyed()
   UnregisterProcessors();
 
   mRelayoutController->SetEnabled(false);
+}
+
+void Core::SetDefaultLanguage(Dali::StringView language)
+{
+  ConstString value;
+  value.SetString(language); // An empty language becomes the empty ConstString
+  mActorLanguageTable->SetDefaultLanguage(value);
 }
 
 void Core::QueueEvent(const Integration::Event& event)
@@ -1035,6 +1046,11 @@ PropertyNotificationManager& Core::GetPropertyNotificationManager() const
 AnimationPlaylist& Core::GetAnimationPlaylist() const
 {
   return *(mAnimationPlaylist);
+}
+
+ActorLanguageTable& Core::GetActorLanguageTable()
+{
+  return *(mActorLanguageTable);
 }
 
 Integration::GraphicsConfig& Core::GetGraphicsConfig() const

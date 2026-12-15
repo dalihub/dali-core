@@ -43,6 +43,7 @@
 
 #include <dali/devel-api/size-negotiation/relayout-container.h>
 #include <dali/internal/event/actors/actor-coords.h>
+#include <dali/internal/event/actors/actor-language-table.h>
 #include <dali/internal/event/actors/actor-parent.h>
 #include <dali/internal/event/actors/actor-property-handler.h>
 #include <dali/internal/event/common/event-thread-services.h>
@@ -177,6 +178,7 @@ static constexpr std::string_view SIGNAL_VISIBILITY_CHANGED           = "visibil
 static constexpr std::string_view SIGNAL_EFFECTIVE_VISIBILITY_CHANGED = "effectiveVisibilityChanged";
 static constexpr std::string_view SIGNAL_ON_SCENE_VISIBILITY_CHANGED  = "onSceneVisibilityChanged";
 static constexpr std::string_view SIGNAL_LAYOUT_DIRECTION_CHANGED     = "layoutDirectionChanged";
+static constexpr std::string_view SIGNAL_LANGUAGE_CHANGED             = "languageChanged";
 static constexpr std::string_view SIGNAL_CHILD_ADDED                  = "childAdded";
 static constexpr std::string_view SIGNAL_CHILD_REMOVED                = "childRemoved";
 
@@ -257,6 +259,10 @@ static bool DoConnectSignal(BaseObject*                 object,
   {
     actor->LayoutDirectionChangedSignal().Connect(tracker, functor);
   }
+  else if(name == SIGNAL_LANGUAGE_CHANGED)
+  {
+    actor->LanguageChangedSignal().Connect(tracker, functor);
+  }
   else if(name == SIGNAL_CHILD_ADDED)
   {
     actor->ChildAddedSignal().Connect(tracker, functor);
@@ -322,6 +328,7 @@ SignalConnectorType signalConnector12(mType, SIGNAL_EFFECTIVE_VISIBILITY_CHANGED
 SignalConnectorType signalConnector13(mType, SIGNAL_LAYOUT_DIRECTION_CHANGED.data(), &DoConnectSignal);
 SignalConnectorType signalConnector14(mType, SIGNAL_ON_RELAYOUT.data(), &DoConnectSignal);
 SignalConnectorType signalConnector15(mType, SIGNAL_ON_SCENE_VISIBILITY_CHANGED.data(), &DoConnectSignal);
+SignalConnectorType signalConnector16(mType, SIGNAL_LANGUAGE_CHANGED.data(), &DoConnectSignal);
 
 TypeAction a1(mType, ACTION_SHOW.data(), &DoAction);
 TypeAction a2(mType, ACTION_HIDE.data(), &DoAction);
@@ -1433,6 +1440,22 @@ DevelActor::ChildOrderChangedSignalType& Actor::ChildOrderChangedSignal()
   return mParentImpl.ChildOrderChangedSignal();
 }
 
+Dali::Actor::LanguageChangedSignalType& Actor::LanguageChangedSignal()
+{
+  ActorLanguageTable* table = ActorLanguageTable::Get();
+  if(DALI_UNLIKELY(!table))
+  {
+    // No Core on this thread, e.g. a handle used in a destructor after Core destruction. Return a signal that is
+    // never emitted, without a table entry or the signal bit, so that connecting and disconnecting stay safe.
+    // It is allocated once and intentionally never deleted: a static object could already be destroyed when a
+    // destructor uses it during static destruction at exit, because that order is not under our control.
+    static auto* const inertSignal = new Dali::Actor::LanguageChangedSignalType();
+    return *inertSignal;
+  }
+  mHasLanguageSignal = true;
+  return table->LanguageChangedSignal(*this);
+}
+
 void Actor::GetOffScreenRenderTasks(Dali::Vector<Dali::RenderTask>& tasks, bool isForward)
 {
 }
@@ -1607,6 +1630,8 @@ Actor::Actor(DerivedType derivedType, const SceneGraph::Node& node)
   mDispatchHoverMotion(true),
   mIsRenderTaskMappingActor(false),
   mIgnored(false),
+  mHasExplicitLanguage(false),
+  mHasLanguageSignal(false),
   mLayoutDirection(LayoutDirection::LEFT_TO_RIGHT),
   mDrawMode(DrawMode::NORMAL),
   mColorMode(Node::DEFAULT_COLOR_MODE),
@@ -1638,6 +1663,16 @@ Actor::~Actor()
   // Guard to allow handle destruction after Core has been destroyed
   if(DALI_LIKELY(EventThreadServices::IsCoreRunning()))
   {
+    // Remove the language entries first: UnregisterObject() below emits ObjectDestroyedSignal.
+    // Descendants are not notified; they are compared at the next SetLanguage(), attach or default language
+    // change that reaches them.
+    if(mHasExplicitLanguage || mHasLanguageSignal)
+    {
+      ActorLanguageTable::Get()->RemoveActor(*this);
+      mHasExplicitLanguage = false;
+      mHasLanguageSignal   = false;
+    }
+
     if(mRenderers)
     {
       // Detach all renderers before delete container.
@@ -2041,6 +2076,57 @@ void Actor::SetInheritLayoutDirectionEnabled(bool inherit)
 bool Actor::IsInheritLayoutDirectionEnabled() const
 {
   return mInheritLayoutDirection;
+}
+
+void Actor::SetLanguage(ConstString language)
+{
+  ActorLanguageTable* table = ActorLanguageTable::Get();
+  if(!table)
+  {
+    return; // No Core on this thread, e.g. after Core destruction
+  }
+
+  if(language.IsEmpty())
+  {
+    language.Clear();
+  }
+  if(language == GetLanguage())
+  {
+    return;
+  }
+
+  if(language)
+  {
+    table->SetExplicitLanguage(*this, language);
+    mHasExplicitLanguage = true;
+  }
+  else
+  {
+    table->ClearExplicitLanguage(*this);
+    mHasExplicitLanguage = false;
+  }
+
+  // Compare the inheriting subtree even if the effective language of this actor does not change: removal is not
+  // notified, so an actor in it may still hold the value notified before the removal, and once this actor has an
+  // explicit language, attaching an ancestor no longer visits it.
+  if(table->IsTraversalRequired())
+  {
+    ActorContainer changedActors;
+    mParentImpl.CollectLanguageChanges(*table, table->GetEffectiveLanguage(*this), changedActors);
+    table->Emit(changedActors);
+  }
+}
+
+ConstString Actor::GetLanguage() const
+{
+  const ActorLanguageTable* table = mHasExplicitLanguage ? ActorLanguageTable::Get() : nullptr;
+  return table ? table->GetExplicitLanguage(*this) : ConstString();
+}
+
+ConstString Actor::GetEffectiveLanguage() const
+{
+  const ActorLanguageTable* table = ActorLanguageTable::Get();
+  return table ? table->GetEffectiveLanguage(*this) : ConstString();
 }
 
 void Actor::SetUpdateAreaHint(const Vector4& updateAreaHint)
