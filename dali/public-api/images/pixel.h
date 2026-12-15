@@ -123,7 +123,24 @@ enum Format
 
   CHROMINANCE_U, ///< Color depth 8-bit, chrominance U @SINCE_2_1.19
   CHROMINANCE_V  ///< Color depth 8-bit, chrominance V @SINCE_2_1.19
+  ///! Update LAST_VALID_PIXEL_FORMAT below if you add an enum value here.
 };
+
+/**
+ * @brief For asserting that a variable has a valid pixel format.
+ *
+ * Sync it to the first value above.
+ * @SINCE_3_0.0
+ */
+const Format FIRST_VALID_PIXEL_FORMAT = A8;
+
+/**
+ * @brief For asserting that a variable has a valid pixel format.
+ *
+ * Sync it to the last value above.
+ * @SINCE_3_0.0
+ */
+const Format LAST_VALID_PIXEL_FORMAT = CHROMINANCE_V;
 
 /**
  * @brief Whether specified pixel format is compressed or not.
