@@ -9965,6 +9965,55 @@ int UtcDaliAnimationKeyFrames07N(void)
   END_TEST;
 }
 
+int UtcDaliAnimationKeyFramesCloneP(void)
+{
+  TestApplication application;
+
+  DALI_TEST_CHECK(!DevelKeyFrames::Clone(KeyFrames()));
+
+  KeyFrames emptyFrames = KeyFrames::New();
+  KeyFrames emptyClone  = DevelKeyFrames::Clone(emptyFrames);
+  DALI_TEST_CHECK(emptyClone);
+  DALI_TEST_CHECK(emptyClone != emptyFrames);
+  DALI_TEST_EQUALS(emptyClone.GetType(), Property::NONE, TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelKeyFrames::GetKeyFrameCount(emptyClone), 0u, TEST_LOCATION);
+
+  KeyFrames source = KeyFrames::New();
+  source.Add(0.0f, Vector3::ZERO);
+  source.Add(0.4f, Vector3(1.0f, 2.0f, 3.0f));
+  source.Add(1.0f, Vector3(4.0f, 5.0f, 6.0f));
+
+  KeyFrames copy = DevelKeyFrames::Clone(source);
+  DALI_TEST_CHECK(copy);
+  DALI_TEST_CHECK(copy != source);
+  DALI_TEST_EQUALS(copy.GetType(), source.GetType(), TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelKeyFrames::GetKeyFrameCount(copy), 3u, TEST_LOCATION);
+
+  for(std::size_t index = 0u; index < 3u; ++index)
+  {
+    float           sourceProgress;
+    float           copyProgress;
+    Property::Value sourceValue;
+    Property::Value copyValue;
+    DevelKeyFrames::GetKeyFrame(source, index, sourceProgress, sourceValue);
+    DevelKeyFrames::GetKeyFrame(copy, index, copyProgress, copyValue);
+    DALI_TEST_EQUALS(copyProgress, sourceProgress, TEST_LOCATION);
+    DALI_TEST_EQUALS(copyValue.Get<Vector3>(), sourceValue.Get<Vector3>(), TEST_LOCATION);
+  }
+
+  DevelKeyFrames::SetKeyFrameValue(copy, 1u, Vector3::ONE);
+  float           progress;
+  Property::Value value;
+  DevelKeyFrames::GetKeyFrame(source, 1u, progress, value);
+  DALI_TEST_EQUALS(value.Get<Vector3>(), Vector3(1.0f, 2.0f, 3.0f), TEST_LOCATION);
+
+  source.Add(1.0f, Vector3::ZERO);
+  DALI_TEST_EQUALS(DevelKeyFrames::GetKeyFrameCount(copy), 3u, TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelKeyFrames::GetKeyFrameCount(source), 4u, TEST_LOCATION);
+
+  END_TEST;
+}
+
 int UtcDaliAnimationKeyFramesGetKeyFrameCountP(void)
 {
   TestApplication application;
