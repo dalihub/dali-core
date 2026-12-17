@@ -69,7 +69,7 @@ public:
     BOUNCE,           ///< Sudden start, loses momentum and returns to start position @SINCE_1_0.0
     SIN,              ///< Single revolution @SINCE_1_0.0
     EASE_OUT_BACK,    ///< Sudden start, exceed end position and return to a gradual stop @SINCE_1_0.0
-    COUNT             ///< @SINCE_1_0.0 @DEPRECATED_3_0.5 Do not use; the value changes when a function is added.
+    COUNT
   };
 
   /**
