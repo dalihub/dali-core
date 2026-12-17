@@ -42,7 +42,7 @@
 
 Name:       dali3
 Summary:    DALi 3D Engine
-Version:    3.0.4
+Version:    3.0.5
 Release:    1
 Group:      System/Libraries
 License:    Apache-2.0 and BSD-3-Clause and MIT
