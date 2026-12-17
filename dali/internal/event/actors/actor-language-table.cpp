@@ -100,7 +100,7 @@ ConstString ActorLanguageTable::GetEffectiveLanguage(const Actor& actor) const
   return FindLanguage(actor, mDefaultLanguage);
 }
 
-Dali::Actor::LanguageChangedSignalType& ActorLanguageTable::LanguageChangedSignal(Actor& actor)
+Dali::DevelActor::LanguageChangedSignalType& ActorLanguageTable::LanguageChangedSignal(Actor& actor)
 {
   auto [iter, inserted] = mSignalEntries.try_emplace(&actor);
   if(inserted)

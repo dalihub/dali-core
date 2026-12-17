@@ -84,7 +84,7 @@ DALI_CORE_API Dali::String GetFragmentShaderPrefix();
  * @param[in] hints Hints to define the geometry of the rendered object
  * @param[in] shaderName The name of this shader.
  * @param[in] uniformBlocks Uniform blocks to be connected to shader.
- * @param[in] strongConnection Whether we connect uniform blocks to shader strong or weak.
+ * @param[in] strongConnection Whether the shader retains the blocks. With the default weak connection, the caller must retain them. Only one block of each name can connect to a shader.
  * @return A handle to a shader effect
  */
 DALI_CORE_API Dali::Shader ShaderNewWithUniformBlock(Dali::StringView vertexShader, Dali::StringView fragmentShader, Shader::Hint::Value hints, Dali::StringView shaderName, std::vector<Dali::UniformBlock> uniformBlocks, bool strongConnection = false);
@@ -97,7 +97,7 @@ DALI_CORE_API Dali::Shader ShaderNewWithUniformBlock(Dali::StringView vertexShad
  * Property::Map format is {"renderPassTag":"", "vertex":"", "fragment":"", "hints":""}
  * shaderMap can be Property::Array of Property::Map for multi pass shading.
  * @param[in] uniformBlocks Uniform blocks to be connected to shader.
- * @param[in] strongConnection Whether we connect uniform blocks to shader strong or weak.
+ * @param[in] strongConnection Whether the shader retains the blocks. With the default weak connection, the caller must retain them. Only one block of each name can connect to a shader.
  * @return A handle to a shader effect
  */
 DALI_CORE_API Dali::Shader ShaderNewWithUniformBlock(Dali::Property::Value shaderMap, std::vector<Dali::UniformBlock> uniformBlocks, bool strongConnection = false);

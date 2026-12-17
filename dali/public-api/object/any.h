@@ -63,6 +63,15 @@ public:
   DALI_CORE_API ~Any();
 
   /**
+   * @brief Passes Assert message.
+   *
+   * @SINCE_1_0.0
+   * @DEPRECATED_2_5.47 Use DALI_ABORT instead.
+   * @param[in] assertMessage Assert message to report
+   */
+  DALI_CORE_API static void AssertAlways(const char* assertMessage);
+
+  /**
    * @brief Constructs a Any type with the given value.
    *
    * @SINCE_1_0.0

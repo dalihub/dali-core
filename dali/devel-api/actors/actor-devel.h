@@ -491,11 +491,92 @@ DALI_CORE_API Vector3 GetTargetSize(const Actor& actor);
  */
 DALI_CORE_API Vector3 GetNaturalSize(const Actor& actor);
 
+using LanguageChangedSignalType = Signal<void(Actor, StringView)>; ///< Language changed signal type.
+
+/**
+ * @brief The language value that makes an actor follow the language of its parent.
+ *
+ * Pass this to SetLanguage() to clear the explicit language of the actor, as LayoutDirection::INHERIT
+ * does for Actor::SetLayoutDirection(). GetLanguage() returns this value when the actor has no explicit language.
+ * The value is an empty string, so SetLanguage(actor, "") has the same effect.
+ */
+constexpr const char* INHERIT_LANGUAGE = "";
+
+/**
+ * @brief Sets the explicit language of the actor.
+ *
+ * The actor and its descendants use this language, except descendants that have their own explicit
+ * language and their subtrees. See GetEffectiveLanguage().
+ *
+ * The actor stores the language as given, without checking or interpreting it (e.g. "ko_KR"). Languages are
+ * compared as strings, so "ko_KR" and "ko_KR.UTF-8" are different values; use the form of the default language
+ * (see GetEffectiveLanguage()) so that the same language compares equal.
+ *
+ * @param[in] actor The actor to set the language on
+ * @param[in] language The language, or INHERIT_LANGUAGE to follow the parent again
+ * @pre The actor has been initialized.
+ * @note Setting the language does not change the layout direction.
+ *       Set the layout direction with Actor::SetLayoutDirection() when needed, and restore LayoutDirection::INHERIT
+ *       together with INHERIT_LANGUAGE.
+ * @note Setting the current default language (e.g. "fr_FR") keeps the effective language but makes it
+ *       explicit, so the actor no longer follows later changes of the default language. Use
+ *       INHERIT_LANGUAGE to keep following it.
+ * @see GetLanguage()
+ * @see GetEffectiveLanguage()
+ * @see LanguageChangedSignal()
+ */
+DALI_CORE_API void SetLanguage(Actor actor, StringView language);
+
+/**
+ * @brief Gets the explicit language set on the actor.
+ *
+ * @param[in] actor The actor to query
+ * @return The language set with SetLanguage(), or INHERIT_LANGUAGE (an empty string) if the actor follows its parent
+ * @pre The actor has been initialized.
+ * @note To get the language actually used, use GetEffectiveLanguage(). The relation is the same as between
+ *       Actor::GetLayoutDirection() and Actor::GetEffectiveLayoutDirection().
+ */
+DALI_CORE_API String GetLanguage(const Actor& actor);
+
+/**
+ * @brief Gets the language used by the actor.
+ *
+ * This is the first explicit language found from the actor up through its ancestors, or the default
+ * language if there is none. Root layers and actors that are not on a scene follow the same rule.
+ * The default language (e.g. "ko_KR") is set by the platform; it is an empty string until it is set.
+ *
+ * @param[in] actor The actor to query
+ * @return The effective language
+ * @pre The actor has been initialized.
+ * @see GetLanguage()
+ */
+DALI_CORE_API String GetEffectiveLanguage(const Actor& actor);
+
+/**
+ * @brief This signal is emitted when the effective language of the actor changes.
+ *
+ * A callback of the following type may be connected:
+ * @code
+ *   void YourCallbackName( Actor actor, StringView language );
+ * @endcode
+ * actor: The actor whose effective language has changed.
+ * language: The new effective language of the actor.
+ *
+ * It is emitted when SetLanguage(), adding to a parent or a default language change makes the effective
+ * language differ from the last notified one. It is not emitted on removal from a parent, nor for the first
+ * default language.
+ *
+ * @param[in] actor The actor to connect to
+ * @return The signal to connect to
+ * @pre The Actor has been initialized.
+ */
+DALI_CORE_API LanguageChangedSignalType& LanguageChangedSignal(Actor actor);
+
 /**
  * @brief Gets the nearest explicit language, including the actor itself.
  *
  * Searches the actor and then its ancestors, preserving the stored raw language.
- * Unlike Actor::GetEffectiveLanguage(), this does not fall back to the system language.
+ * Unlike GetEffectiveLanguage(), this does not fall back to the system language.
  * @param[in] actor The actor to query
  * @return A non-owning view of the explicit language, or an empty view if none is set or no Core is running
  * @pre The actor has been initialized.

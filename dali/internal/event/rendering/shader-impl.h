@@ -18,6 +18,9 @@
  *
  */
 
+// EXTERNAL INCLUDES
+#include <string_view>
+
 // INTERNAL INCLUDES
 #include <dali/devel-api/common/vector-wrapper.h>        // std::vector<>
 #include <dali/internal/common/shader-data.h>            // ShaderPtr
@@ -125,6 +128,13 @@ public:
   void ConnectUniformBlock(UniformBlock& uniformBlock, bool strongConnection, bool programCacheCleanRequired = true);
 
   /**
+   * @brief Check whether a block with the given name is connected.
+   * @param[in] name Name of the uniform block.
+   * @return True if the name is already connected.
+   */
+  bool HasUniformBlockName(std::string_view name) const;
+
+  /**
    * @brief Disconnects to the uniform block.
    *
    * @param[in] uniformBlock The uniform block to connect.
@@ -169,6 +179,7 @@ private: // unimplemented methods
   Shader& operator=(const Shader&) = delete;
 
 private:
+  std::vector<UniformBlock*>           mConnectedUniformBlocks;
   std::vector<Internal::ShaderDataPtr> mShaderDataList;
   std::vector<Dali::UniformBlock>      mStrongConnectedUniformBlockList;
   uint32_t                             mConnectedUniformBlockCount;

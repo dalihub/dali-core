@@ -123,6 +123,28 @@ Vector3 GetNaturalSize(const Actor& actor)
   return GetImplementation(actor).GetNaturalSize();
 }
 
+void SetLanguage(Actor actor, StringView language)
+{
+  Internal::ConstString value;
+  value.SetString(language); // An empty language (INHERIT_LANGUAGE) becomes the empty ConstString
+  GetImplementation(actor).SetLanguage(value);
+}
+
+String GetLanguage(const Actor& actor)
+{
+  return Integration::ToDaliString(GetImplementation(actor).GetLanguage().GetStringView());
+}
+
+String GetEffectiveLanguage(const Actor& actor)
+{
+  return Integration::ToDaliString(GetImplementation(actor).GetEffectiveLanguage().GetStringView());
+}
+
+LanguageChangedSignalType& LanguageChangedSignal(Actor actor)
+{
+  return GetImplementation(actor).LanguageChangedSignal();
+}
+
 StringView GetInheritedLanguage(const Actor& actor)
 {
   const auto&                         impl  = GetImplementation(actor);

@@ -19,7 +19,9 @@
 #include <dali/devel-api/actors/actor-devel.h>
 #include <dali/devel-api/actors/actor-enumerations-devel.h>
 #include <dali/devel-api/threading/thread.h>
+#include <dali/integration-api/shader-integ.h>
 #include <dali/integration-api/string-utils.h>
+#include <dali/internal/event/rendering/uniform-block-impl.h>
 #include <dali/public-api/dali-core.h>
 #include <mesh-builder.h>
 #include <stdlib.h>
@@ -252,6 +254,173 @@ int UtcDaliUniformBlockConnectToShader(void)
   application.Render(0);
 
   END_TEST;
+}
+
+int UtcDaliUniformBlockDuplicateName(void)
+{
+  TestApplication application;
+  auto&           graphics = application.GetGraphicsController();
+  graphics.AddCustomUniformBlock(TestGraphicsReflection::TestUniformBlockInfo{
+    "sharedBlock", 0, 0, 16u, {{"uValue", Graphics::UniformClass::UNIFORM, 0, 0, {0u}, {1u}, 0, Property::Type::FLOAT, 16u, 0}}});
+  Shader       shader   = Shader::New(VertexSource, FragmentSource);
+  Geometry     geometry = CreateQuadGeometry();
+  Renderer     renderer = Renderer::New(geometry, shader);
+  UniformBlock first    = UniformBlock::New("sharedBlock");
+  UniformBlock second   = UniformBlock::New("sharedBlock");
+  Actor        actor    = Actor::New();
+  actor.SetProperty(Actor::Property::SIZE, Vector2(100.0f, 100.0f));
+  actor.AddRenderer(renderer);
+  application.GetScene().Add(actor);
+  first.RegisterProperty("uValue", 7.0f);
+
+  DALI_TEST_EQUALS(first.ConnectToShader(shader), true, TEST_LOCATION);
+  DALI_TEST_EQUALS(second.ConnectToShader(shader), false, TEST_LOCATION);
+  second.Reset();
+  application.SendNotification();
+  application.Render(0);
+  DALI_TEST_CHECK(graphics.mLastUniformBinding.buffer != nullptr);
+  const auto* values = reinterpret_cast<const float*>(graphics.mLastUniformBinding.buffer->memory.data() + graphics.mLastUniformBinding.offset);
+  DALI_TEST_EQUALS(values[0], 7.0f, TEST_LOCATION);
+
+  DALI_TEST_EQUALS(first.ConnectToShader(shader), false, TEST_LOCATION);
+  first.DisconnectFromShader(shader);
+  second = UniformBlock::New("sharedBlock");
+  DALI_TEST_EQUALS(second.ConnectToShader(shader), true, TEST_LOCATION);
+  DALI_TEST_EQUALS(first.ConnectToShader(Shader::New(VertexSource, FragmentSource)), true, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliUniformBlockStrongShaderDestruction(void)
+{
+  TestApplication application;
+  UniformBlock    block  = UniformBlock::New("sharedBlock");
+  Shader          first  = Shader::New(VertexSource, FragmentSource);
+  Shader          second = Shader::New(FragmentSource, VertexSource);
+
+  DALI_TEST_EQUALS(block.ConnectToShader(first, true), true, TEST_LOCATION);
+  DALI_TEST_EQUALS(block.ConnectToShader(second, true), true, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetImplementation(block).GetConnectedShaderCount(), 2u, TEST_LOCATION);
+  first.Reset();
+  DALI_TEST_EQUALS(GetImplementation(block).GetConnectedShaderCount(), 1u, TEST_LOCATION);
+
+  Shader third = Shader::New(VertexSource, VertexSource);
+  DALI_TEST_EQUALS(block.ConnectToShader(third, true), true, TEST_LOCATION);
+  DALI_TEST_EQUALS(GetImplementation(block).GetConnectedShaderCount(), 2u, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliUniformBlockConstructorDuplicateName(void)
+{
+  TestApplication application;
+  UniformBlock    first  = UniformBlock::New("sharedBlock");
+  UniformBlock    second = UniformBlock::New("sharedBlock");
+
+  Shader sourceShader = Integration::ShaderNewWithUniformBlock(VertexSource, FragmentSource, Shader::Hint::NONE, "duplicate-block", {first, second});
+  DALI_TEST_EQUALS(second.ConnectToShader(sourceShader), false, TEST_LOCATION);
+  first.DisconnectFromShader(sourceShader);
+  DALI_TEST_EQUALS(second.ConnectToShader(sourceShader), true, TEST_LOCATION);
+
+  Property::Map shaderMap;
+  shaderMap["vertex"]   = VertexSource;
+  shaderMap["fragment"] = FragmentSource;
+  Shader mapShader      = Integration::ShaderNewWithUniformBlock(shaderMap, {first, second});
+  DALI_TEST_EQUALS(second.ConnectToShader(mapShader), false, TEST_LOCATION);
+  first.DisconnectFromShader(mapShader);
+  DALI_TEST_EQUALS(second.ConnectToShader(mapShader), true, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliUniformBlockRejectForeignAndOversizedProperties(void)
+{
+  TestApplication application;
+  auto&           graphics = application.GetGraphicsController();
+  application.GetGlAbstraction().SetUniformBufferOffsetAlignment(512u);
+
+  graphics.AddCustomUniformBlock(TestGraphicsReflection::TestUniformBlockInfo{
+    "Camera", 0, 0, 32u, {{"uCamera", Graphics::UniformClass::UNIFORM, 0, 0, {16u}, {1u}, 0, Property::Type::FLOAT, 16u, 0}}});
+  graphics.AddCustomUniformBlock(TestGraphicsReflection::TestUniformBlockInfo{
+    "Material", 0, 0, 32u, {{"uMaterial", Graphics::UniformClass::UNIFORM, 0, 0, {0u}, {1u}, 0, Property::Type::FLOAT, 16u, 0}, {"uSmall", Graphics::UniformClass::UNIFORM, 0, 0, {28u}, {2u}, 0, Property::Type::FLOAT, 16u, 0}}});
+
+  Shader   shader   = Shader::New(VertexSource, FragmentSource);
+  Geometry geometry = CreateQuadGeometry();
+  Renderer renderer = Renderer::New(geometry, shader);
+  Actor    actor    = Actor::New();
+  actor.SetProperty(Actor::Property::SIZE, Vector2(100.0f, 100.0f));
+  actor.AddRenderer(renderer);
+  application.GetScene().Add(actor);
+
+  UniformBlock material = UniformBlock::New("Material");
+  DALI_TEST_EQUALS(material.ConnectToShader(shader), true, TEST_LOCATION);
+  material.RegisterProperty("uMaterial", 7.0f);
+  material.RegisterProperty("uCamera", 19.0f);
+  material.RegisterProperty("uSmall", Vector4(1.0f, 2.0f, 3.0f, 4.0f));
+
+  application.SendNotification();
+  application.Render(0);
+  DALI_TEST_CHECK(graphics.mLastUniformBinding.buffer != nullptr);
+  const auto* data   = graphics.mLastUniformBinding.buffer->memory.data() + graphics.mLastUniformBinding.offset;
+  const auto* values = reinterpret_cast<const float*>(data);
+  DALI_TEST_EQUALS(values[0], 7.0f, TEST_LOCATION);
+  DALI_TEST_EQUALS(values[4], 0.0f, TEST_LOCATION);
+  END_TEST;
+}
+
+namespace
+{
+// Exercise shared view allocation with both program registration orders.
+int TestUniformBlockDifferentProgramSizes(bool smallFirst)
+{
+  TestApplication application;
+  auto&           graphics = application.GetGraphicsController();
+  application.GetGlAbstraction().SetUniformBufferOffsetAlignment(512u);
+  const uint32_t firstSize  = smallFirst ? 16u : 1024u;
+  const uint32_t secondSize = smallFirst ? 1024u : 16u;
+
+  graphics.AddCustomUniformBlock(TestGraphicsReflection::TestUniformBlockInfo{
+    "Shared", 0, 0, firstSize, {{"uValue", Graphics::UniformClass::UNIFORM, 0, 0, {0u}, {1u}, 0, Property::Type::FLOAT, 16u, 0}}});
+
+  UniformBlock block = UniformBlock::New("Shared");
+  block.RegisterProperty("uValue", 4.0f);
+
+  Shader first = Shader::New(VertexSource, FragmentSource);
+  DALI_TEST_EQUALS(block.ConnectToShader(first), true, TEST_LOCATION);
+  Shader second = Shader::New(FragmentSource, VertexSource);
+  DALI_TEST_EQUALS(block.ConnectToShader(second), true, TEST_LOCATION);
+  Geometry firstGeometry = CreateQuadGeometry();
+  Renderer firstRenderer = Renderer::New(firstGeometry, first);
+  Actor    firstActor    = Actor::New();
+  firstActor.SetProperty(Actor::Property::SIZE, Vector2(100.0f, 100.0f));
+  firstActor.AddRenderer(firstRenderer);
+  application.GetScene().Add(firstActor);
+  application.SendNotification();
+  application.Render(0);
+
+  // The first program retains its original reflection when the second is created.
+  graphics.mCustomUniformBlocks[0].size = secondSize;
+  Geometry secondGeometry               = CreateQuadGeometry();
+  Renderer secondRenderer               = Renderer::New(secondGeometry, second);
+  Actor    secondActor                  = Actor::New();
+  secondActor.SetProperty(Actor::Property::SIZE, Vector2(100.0f, 100.0f));
+  secondActor.AddRenderer(secondRenderer);
+  application.GetScene().Add(secondActor);
+
+  application.SendNotification();
+  application.Render(0);
+  DALI_TEST_CHECK(graphics.mLastUniformBinding.buffer != nullptr);
+  // Both views must fit in the frame allocation, even though their mapped property is identical.
+  DALI_TEST_CHECK(graphics.mLastUniformBinding.buffer->memory.size() >= 1536u);
+  END_TEST;
+}
+} // namespace
+
+int UtcDaliUniformBlockSmallThenLargeProgram(void)
+{
+  return TestUniformBlockDifferentProgramSizes(true);
+}
+
+int UtcDaliUniformBlockLargeThenSmallProgram(void)
+{
+  return TestUniformBlockDifferentProgramSizes(false);
 }
 
 int UtcDaliUniformBlockConnectToShaderStrong(void)

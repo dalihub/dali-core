@@ -97,6 +97,16 @@ UniformBlock::ProgramIndex UniformBlock::GetProgramIndex(const Program& program)
   }
 
   ProgramIndex programIndex = static_cast<ProgramIndex>(mUniformIndexMaps.size());
+  const auto&  requirements = program.GetUniformBlocksMemoryRequirements();
+  uint32_t     blockIndex   = requirements.blockCount;
+  for(uint32_t index = 1u; index < requirements.blockCount; ++index)
+  {
+    if(requirements.sharedBlockNameHash[index] == mNameHash)
+    {
+      blockIndex = index;
+      break;
+    }
+  }
 
   // Create index map for program from uniform map
   UniformIndexMappings currentUniformIndexMap;
@@ -128,12 +138,13 @@ UniformBlock::ProgramIndex UniformBlock::GetProgramIndex(const Program& program)
       DALI_ASSERT_ALWAYS(uniform.state == UniformIndexMap::State::INITIALIZE_REQUIRED && "Something wrong!");
 
       auto uniformInfo  = Graphics::UniformInfo{};
-      auto uniformFound = program.GetUniform(uniform.uniformName.GetStringView(),
-                                             uniform.uniformNameHash,
-                                             uniform.uniformNameHashNoArray,
-                                             uniformInfo);
+      auto uniformFound = program.GetUniformInBlock(uniform.uniformName.GetStringView(),
+                                                    uniform.uniformNameHash,
+                                                    uniform.uniformNameHashNoArray,
+                                                    blockIndex,
+                                                    uniformInfo);
 
-      if(!uniformFound)
+      if(!uniformFound || uniform.arrayIndex < 0 || (uniformInfo.elementCount == 0u && uniform.arrayIndex > 0))
       {
         uniform.state = UniformIndexMap::State::NOT_USED;
         continue;
@@ -144,6 +155,20 @@ UniformBlock::ProgramIndex UniformBlock::GetProgramIndex(const Program& program)
       const auto typeSize        = uniform.propertyValue->GetValueSize();
       uniform.arrayElementStride = static_cast<uint32_t>(uniformInfo.elementCount > 0 ? (uniformInfo.elementStride ? uniformInfo.elementStride : typeSize) : typeSize);
       uniform.matrixStride       = uniformInfo.matrixStride;
+
+      const uint64_t offset = static_cast<uint64_t>(uniform.uniformOffset) +
+                              static_cast<uint64_t>(uniform.arrayElementStride) * static_cast<uint32_t>(uniform.arrayIndex);
+      uint64_t valueEnd = offset + typeSize;
+      if((uniform.propertyValue->GetType() == Property::MATRIX3 || uniform.propertyValue->GetType() == Property::VECTOR4) && uniform.matrixStride > 0u && uniform.matrixStride != uint32_t(-1))
+      {
+        const uint32_t rowSize = uniform.propertyValue->GetType() == Property::MATRIX3 ? 3u : 2u;
+        valueEnd               = offset + static_cast<uint64_t>(rowSize - 1u) * uniform.matrixStride + sizeof(float) * rowSize;
+      }
+      if(blockIndex >= requirements.blockCount || valueEnd > requirements.blockSize[blockIndex])
+      {
+        uniform.state = UniformIndexMap::State::NOT_USED;
+        continue;
+      }
 
       uniform.state = UniformIndexMap::State::INITIALIZED;
     }

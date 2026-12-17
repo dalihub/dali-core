@@ -64,7 +64,7 @@ public:
 
     bool operator==(const ProgramUniformBlockPair& rhs) const
     {
-      return programIndex == rhs.programIndex && sharedUniformBlock == rhs.sharedUniformBlock;
+      return programIndex == rhs.programIndex && sharedUniformBlock == rhs.sharedUniformBlock && blockSize == rhs.blockSize && blockSizeAligned == rhs.blockSizeAligned;
     }
 
     struct ProgramUniformBlockPairHash
@@ -76,14 +76,15 @@ public:
         constexpr std::size_t zitterShift       = sizeof(std::size_t) * 4; // zitter shift to avoid hash collision
 
         return ((static_cast<std::size_t>(key.programIndex)) << zitterShift) ^
-               (reinterpret_cast<std::size_t>(key.sharedUniformBlock) >> uniformBlockShift);
+               (reinterpret_cast<std::size_t>(key.sharedUniformBlock) >> uniformBlockShift) ^
+               (static_cast<std::size_t>(key.blockSize) << 1u) ^ key.blockSizeAligned;
       }
     };
 
     const Render::UniformBlock::ProgramIndex programIndex{0u};
     Render::UniformBlock*                    sharedUniformBlock{nullptr};
 
-    const uint32_t blockSize{0u}; ///< Size of block for given pair. We don't need to compare this value for check hash.
+    const uint32_t blockSize{0u};
     const uint32_t blockSizeAligned{0u};
   };
 
@@ -94,6 +95,8 @@ public:
 
   Render::UniformBlock::ProgramIndex mLatestQueryIndex{0u};
   Render::UniformBlock*              mLatestQueryBlock{nullptr};
+  uint32_t                           mLatestQuerySize{0u};
+  uint32_t                           mLatestQueryAlignedSize{0u};
   Render::UniformBufferView*         mLatestResult{nullptr};
 };
 
@@ -156,9 +159,11 @@ void SharedUniformBufferViewContainer::Initialize(Render::UniformBufferManager& 
     // To skip hash table search for single-container cases.
     if(mImpl->mLatestQueryBlock == nullptr)
     {
-      mImpl->mLatestQueryIndex = programIndex;
-      mImpl->mLatestQueryBlock = &sharedUniformBlock;
-      mImpl->mLatestResult     = item.second.get();
+      mImpl->mLatestQueryIndex       = programIndex;
+      mImpl->mLatestQueryBlock       = &sharedUniformBlock;
+      mImpl->mLatestQuerySize        = item.first.blockSize;
+      mImpl->mLatestQueryAlignedSize = item.first.blockSizeAligned;
+      mImpl->mLatestResult           = item.second.get();
     }
 
     auto& ubo = *(item.second.get());
@@ -171,17 +176,31 @@ void SharedUniformBufferViewContainer::Initialize(Render::UniformBufferManager& 
 
 Render::UniformBufferView* SharedUniformBufferViewContainer::GetSharedUniformBlockBufferView(const Program& program, Render::UniformBlock& sharedUniformBlock) const
 {
-  Render::UniformBlock::ProgramIndex programIndex = sharedUniformBlock.GetProgramIndex(program);
+  Render::UniformBlock::ProgramIndex programIndex     = sharedUniformBlock.GetProgramIndex(program);
+  const auto&                        requirements     = program.GetUniformBlocksMemoryRequirements();
+  uint32_t                           blockSize        = 0u;
+  uint32_t                           blockSizeAligned = 0u;
+  for(uint32_t index = 1u; index < requirements.blockCount; ++index)
+  {
+    if(requirements.sharedBlockNameHash[index] == sharedUniformBlock.GetHash())
+    {
+      blockSize        = requirements.blockSize[index];
+      blockSizeAligned = requirements.blockSizeAligned[index];
+      break;
+    }
+  }
 
-  if(mImpl->mLatestQueryIndex == programIndex && mImpl->mLatestQueryBlock == &sharedUniformBlock)
+  if(mImpl->mLatestQueryIndex == programIndex && mImpl->mLatestQueryBlock == &sharedUniformBlock && mImpl->mLatestQuerySize == blockSize && mImpl->mLatestQueryAlignedSize == blockSizeAligned)
   {
     return mImpl->mLatestResult;
   }
 
-  mImpl->mLatestQueryIndex = programIndex;
-  mImpl->mLatestQueryBlock = &sharedUniformBlock;
+  mImpl->mLatestQueryIndex       = programIndex;
+  mImpl->mLatestQueryBlock       = &sharedUniformBlock;
+  mImpl->mLatestQuerySize        = blockSize;
+  mImpl->mLatestQueryAlignedSize = blockSizeAligned;
 
-  auto key = Impl::ProgramUniformBlockPair(mImpl->mLatestQueryIndex, mImpl->mLatestQueryBlock, 0u, 0u);
+  auto key = Impl::ProgramUniformBlockPair(mImpl->mLatestQueryIndex, mImpl->mLatestQueryBlock, blockSize, blockSizeAligned);
 
   auto iter = mImpl->mSharedUniformBlockBufferViews.find(key);
   if(iter != mImpl->mSharedUniformBlockBufferViews.end())

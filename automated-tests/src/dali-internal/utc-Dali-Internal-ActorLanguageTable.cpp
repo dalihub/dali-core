@@ -48,21 +48,21 @@ int UtcDaliInternalActorLanguageTableExplicitCountP(void)
   Dali::Actor first  = Dali::Actor::New();
   Dali::Actor second = Dali::Actor::New();
 
-  first.SetLanguage("ar_EG");
+  DevelActor::SetLanguage(first, "ar_EG");
   DALI_TEST_EQUALS(table->GetExplicitLanguageCount(), 1u, TEST_LOCATION);
   DALI_TEST_CHECK(GetImplementation(first).HasExplicitLanguage());
   DALI_TEST_CHECK(!GetImplementation(second).HasExplicitLanguage());
 
-  second.SetLanguage("ja_JP");
+  DevelActor::SetLanguage(second, "ja_JP");
   DALI_TEST_EQUALS(table->GetExplicitLanguageCount(), 2u, TEST_LOCATION);
   DALI_TEST_CHECK(GetImplementation(second).HasExplicitLanguage());
 
   // Setting another language keeps the entry
-  first.SetLanguage("ko_KR");
+  DevelActor::SetLanguage(first, "ko_KR");
   DALI_TEST_EQUALS(table->GetExplicitLanguageCount(), 2u, TEST_LOCATION);
   DALI_TEST_CHECK(GetImplementation(first).HasExplicitLanguage());
 
-  first.SetLanguage(Dali::Actor::INHERIT_LANGUAGE);
+  DevelActor::SetLanguage(first, Dali::DevelActor::INHERIT_LANGUAGE);
   DALI_TEST_EQUALS(table->GetExplicitLanguageCount(), 1u, TEST_LOCATION);
   DALI_TEST_CHECK(!GetImplementation(first).HasExplicitLanguage());
 
@@ -86,23 +86,23 @@ int UtcDaliInternalActorLanguageTableSignalCountP(void)
   Dali::Actor parent = Dali::Actor::New();
   Dali::Actor child  = Dali::Actor::New();
   parent.Add(child);
-  parent.SetLanguage("ar_EG");
+  DevelActor::SetLanguage(parent, "ar_EG");
 
   DALI_TEST_CHECK(!GetImplementation(child).HasLanguageSignal());
-  child.LanguageChangedSignal();
+  DevelActor::LanguageChangedSignal(child);
   DALI_TEST_CHECK(GetImplementation(child).HasLanguageSignal());
   DALI_TEST_EQUALS(table->GetLanguageSignalCount(), 1u, TEST_LOCATION);
   DALI_TEST_EQUALS(table->GetDifferentLastNotifiedCount(), 1u, TEST_LOCATION);
 
   // The emission of the default language makes the value last notified equal to it
-  parent.SetLanguage(Dali::Actor::INHERIT_LANGUAGE);
+  DevelActor::SetLanguage(parent, Dali::DevelActor::INHERIT_LANGUAGE);
   DALI_TEST_EQUALS(table->GetLanguageSignalCount(), 1u, TEST_LOCATION);
   DALI_TEST_EQUALS(table->GetDifferentLastNotifiedCount(), 0u, TEST_LOCATION);
 
   // Destroying an entry that differs from the default language decrements the count
   Dali::Actor other = Dali::Actor::New();
-  other.SetLanguage("ja_JP");
-  other.LanguageChangedSignal();
+  DevelActor::SetLanguage(other, "ja_JP");
+  DevelActor::LanguageChangedSignal(other);
   DALI_TEST_EQUALS(table->GetLanguageSignalCount(), 2u, TEST_LOCATION);
   DALI_TEST_EQUALS(table->GetDifferentLastNotifiedCount(), 1u, TEST_LOCATION);
 
@@ -130,24 +130,24 @@ int UtcDaliInternalActorLanguageTableTraversalRequiredP(void)
 
   // An explicit language without any signal
   Dali::Actor explicitActor = Dali::Actor::New();
-  explicitActor.SetLanguage("ar_EG");
+  DevelActor::SetLanguage(explicitActor, "ar_EG");
   DALI_TEST_CHECK(!table->IsTraversalRequired());
 
   // A signal without any explicit language, and every value last notified equals the default language
-  explicitActor.SetLanguage(Dali::Actor::INHERIT_LANGUAGE);
+  DevelActor::SetLanguage(explicitActor, Dali::DevelActor::INHERIT_LANGUAGE);
   Dali::Actor signalActor = Dali::Actor::New();
-  signalActor.LanguageChangedSignal();
+  DevelActor::LanguageChangedSignal(signalActor);
   DALI_TEST_CHECK(!table->IsTraversalRequired());
 
   // A signal and an explicit language
   Dali::Actor parent = Dali::Actor::New();
-  parent.SetLanguage("ar_EG");
+  DevelActor::SetLanguage(parent, "ar_EG");
   DALI_TEST_CHECK(table->IsTraversalRequired());
 
   // No explicit language is left, but a value last notified differs from the default language
   Dali::Actor child = Dali::Actor::New();
   parent.Add(child);
-  child.LanguageChangedSignal();
+  DevelActor::LanguageChangedSignal(child);
   parent.Reset();
   DALI_TEST_EQUALS(table->GetExplicitLanguageCount(), 0u, TEST_LOCATION);
   DALI_TEST_EQUALS(table->GetDifferentLastNotifiedCount(), 1u, TEST_LOCATION);
@@ -170,13 +170,13 @@ int UtcDaliInternalActorLanguageTableRecountP(void)
 
     Dali::Actor explicitParent = Dali::Actor::New();
     Dali::Actor child          = Dali::Actor::New();
-    explicitParent.SetLanguage("ar_EG");
+    DevelActor::SetLanguage(explicitParent, "ar_EG");
     explicitParent.Add(child);
-    child.LanguageChangedSignal();
+    DevelActor::LanguageChangedSignal(child);
 
     Dali::Actor onScene = Dali::Actor::New();
     application.GetScene().Add(onScene);
-    onScene.LanguageChangedSignal();
+    DevelActor::LanguageChangedSignal(onScene);
     DALI_TEST_EQUALS(table->GetDifferentLastNotifiedCount(), 1u, TEST_LOCATION);
 
     application.GetCore().SetDefaultLanguage("fr_FR");
@@ -195,21 +195,21 @@ int UtcDaliInternalActorLanguageTableRecountP(void)
     DALI_TEST_CHECK(table != nullptr);
 
     Dali::Actor follower = Dali::Actor::New();
-    follower.LanguageChangedSignal();
+    DevelActor::LanguageChangedSignal(follower);
 
     Dali::Actor explicitParent = Dali::Actor::New();
     Dali::Actor child          = Dali::Actor::New();
-    explicitParent.SetLanguage("ar_EG");
+    DevelActor::SetLanguage(explicitParent, "ar_EG");
     explicitParent.Add(child);
-    child.LanguageChangedSignal();
+    DevelActor::LanguageChangedSignal(child);
     DALI_TEST_EQUALS(table->GetDifferentLastNotifiedCount(), 1u, TEST_LOCATION);
 
     // Last notified "ko_KR": it differs from the empty default language, but not from the first one below
     Dali::Actor sameParent = Dali::Actor::New();
     Dali::Actor sameChild  = Dali::Actor::New();
-    sameParent.SetLanguage("ko_KR");
+    DevelActor::SetLanguage(sameParent, "ko_KR");
     sameParent.Add(sameChild);
-    sameChild.LanguageChangedSignal();
+    DevelActor::LanguageChangedSignal(sameChild);
     DALI_TEST_EQUALS(table->GetDifferentLastNotifiedCount(), 2u, TEST_LOCATION);
 
     // sameChild no longer differs; without counting again on the first default language, the count would stay 2
@@ -247,8 +247,8 @@ int UtcDaliInternalActorLanguageTableInheritedQueryP(void)
   tet_infoline("Testing that inherited language queries do not create table entries or signals");
 
   Internal::ActorLanguageTable* table  = Internal::ActorLanguageTable::Get();
-  Dali::Actor                  parent = Dali::Actor::New();
-  Dali::Actor                  child  = Dali::Actor::New();
+  Dali::Actor                   parent = Dali::Actor::New();
+  Dali::Actor                   child  = Dali::Actor::New();
   parent.Add(child);
   for(unsigned int i = 0; i < 3u; ++i)
   {
@@ -257,7 +257,7 @@ int UtcDaliInternalActorLanguageTableInheritedQueryP(void)
   DALI_TEST_EQUALS(table->GetExplicitLanguageCount(), 0u, TEST_LOCATION);
   DALI_TEST_EQUALS(table->GetLanguageSignalCount(), 0u, TEST_LOCATION);
 
-  parent.SetLanguage("ko_KR");
+  DevelActor::SetLanguage(parent, "ko_KR");
   DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child) == "ko_KR");
   DALI_TEST_EQUALS(table->GetExplicitLanguageCount(), 1u, TEST_LOCATION);
   DALI_TEST_EQUALS(table->GetLanguageSignalCount(), 0u, TEST_LOCATION);

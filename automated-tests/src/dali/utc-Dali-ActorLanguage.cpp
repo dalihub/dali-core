@@ -125,18 +125,18 @@ std::vector<std::string> GetRecordedLanguages(const std::vector<LanguageRecord>&
 int UtcDaliActorInheritLanguageConstantP(void)
 {
   TestApplication application;
-  tet_infoline("Testing Dali::Actor::INHERIT_LANGUAGE");
+  tet_infoline("Testing Dali::DevelActor::INHERIT_LANGUAGE");
 
-  DALI_TEST_CHECK(std::string(Actor::INHERIT_LANGUAGE).empty());
+  DALI_TEST_CHECK(std::string(DevelActor::INHERIT_LANGUAGE).empty());
 
   Actor actor = Actor::New();
-  DALI_TEST_CHECK(actor.GetLanguage() == Actor::INHERIT_LANGUAGE);
+  DALI_TEST_CHECK(DevelActor::GetLanguage(actor) == DevelActor::INHERIT_LANGUAGE);
 
-  actor.SetLanguage("ar_EG");
-  DALI_TEST_EQUALS(actor.GetLanguage(), "ar_EG", TEST_LOCATION);
+  DevelActor::SetLanguage(actor, "ar_EG");
+  DALI_TEST_EQUALS(DevelActor::GetLanguage(actor), "ar_EG", TEST_LOCATION);
 
-  actor.SetLanguage(Actor::INHERIT_LANGUAGE);
-  DALI_TEST_CHECK(actor.GetLanguage() == Actor::INHERIT_LANGUAGE);
+  DevelActor::SetLanguage(actor, DevelActor::INHERIT_LANGUAGE);
+  DALI_TEST_CHECK(DevelActor::GetLanguage(actor) == DevelActor::INHERIT_LANGUAGE);
 
   END_TEST;
 }
@@ -150,9 +150,9 @@ int UtcDaliActorGetEffectiveLanguageWithoutDefaultLanguageP(void)
   Actor onScene  = Actor::New();
   application.GetScene().Add(onScene);
 
-  DALI_TEST_CHECK(detached.GetEffectiveLanguage().Empty());
-  DALI_TEST_CHECK(onScene.GetEffectiveLanguage().Empty());
-  DALI_TEST_CHECK(application.GetScene().GetRootLayer().GetEffectiveLanguage().Empty());
+  DALI_TEST_CHECK(DevelActor::GetEffectiveLanguage(detached).Empty());
+  DALI_TEST_CHECK(DevelActor::GetEffectiveLanguage(onScene).Empty());
+  DALI_TEST_CHECK(DevelActor::GetEffectiveLanguage(application.GetScene().GetRootLayer()).Empty());
 
   END_TEST;
 }
@@ -170,11 +170,11 @@ int UtcDaliActorGetEffectiveLanguageDefaultLanguageP(void)
   application.GetScene().Add(onScene);
   application.GetScene().Add(layer);
 
-  DALI_TEST_EQUALS(detached.GetEffectiveLanguage(), "ko_KR", TEST_LOCATION);
-  DALI_TEST_EQUALS(onScene.GetEffectiveLanguage(), "ko_KR", TEST_LOCATION);
-  DALI_TEST_EQUALS(application.GetScene().GetRootLayer().GetEffectiveLanguage(), "ko_KR", TEST_LOCATION);
-  DALI_TEST_EQUALS(layer.GetEffectiveLanguage(), "ko_KR", TEST_LOCATION);
-  DALI_TEST_CHECK(onScene.GetLanguage().Empty());
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(detached), "ko_KR", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(onScene), "ko_KR", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(application.GetScene().GetRootLayer()), "ko_KR", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(layer), "ko_KR", TEST_LOCATION);
+  DALI_TEST_CHECK(DevelActor::GetLanguage(onScene).Empty());
 
   END_TEST;
 }
@@ -182,7 +182,7 @@ int UtcDaliActorGetEffectiveLanguageDefaultLanguageP(void)
 int UtcDaliActorSetLanguageP(void)
 {
   TestApplication application;
-  tet_infoline("Testing Dali::Actor::SetLanguage, GetLanguage and GetEffectiveLanguage");
+  tet_infoline("Testing Dali::DevelActor::SetLanguage, GetLanguage and GetEffectiveLanguage");
 
   application.GetCore().SetDefaultLanguage("ko_KR");
 
@@ -193,35 +193,35 @@ int UtcDaliActorSetLanguageP(void)
   parent.Add(child);
   child.Add(grandChild);
   child.Add(explicitChild);
-  explicitChild.SetLanguage("ja_JP");
+  DevelActor::SetLanguage(explicitChild, "ja_JP");
 
-  parent.SetLanguage("ar_EG");
-  DALI_TEST_EQUALS(parent.GetLanguage(), "ar_EG", TEST_LOCATION);
-  DALI_TEST_CHECK(child.GetLanguage().Empty());
-  DALI_TEST_CHECK(grandChild.GetLanguage().Empty());
-  DALI_TEST_EQUALS(explicitChild.GetLanguage(), "ja_JP", TEST_LOCATION);
-  DALI_TEST_EQUALS(parent.GetEffectiveLanguage(), "ar_EG", TEST_LOCATION);
-  DALI_TEST_EQUALS(child.GetEffectiveLanguage(), "ar_EG", TEST_LOCATION);
-  DALI_TEST_EQUALS(grandChild.GetEffectiveLanguage(), "ar_EG", TEST_LOCATION);
-  DALI_TEST_EQUALS(explicitChild.GetEffectiveLanguage(), "ja_JP", TEST_LOCATION);
+  DevelActor::SetLanguage(parent, "ar_EG");
+  DALI_TEST_EQUALS(DevelActor::GetLanguage(parent), "ar_EG", TEST_LOCATION);
+  DALI_TEST_CHECK(DevelActor::GetLanguage(child).Empty());
+  DALI_TEST_CHECK(DevelActor::GetLanguage(grandChild).Empty());
+  DALI_TEST_EQUALS(DevelActor::GetLanguage(explicitChild), "ja_JP", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(parent), "ar_EG", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(child), "ar_EG", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(grandChild), "ar_EG", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(explicitChild), "ja_JP", TEST_LOCATION);
 
   // Follow the parent again
-  parent.SetLanguage(Actor::INHERIT_LANGUAGE);
-  DALI_TEST_CHECK(parent.GetLanguage().Empty());
-  DALI_TEST_EQUALS(parent.GetEffectiveLanguage(), "ko_KR", TEST_LOCATION);
-  DALI_TEST_EQUALS(child.GetEffectiveLanguage(), "ko_KR", TEST_LOCATION);
-  DALI_TEST_EQUALS(grandChild.GetEffectiveLanguage(), "ko_KR", TEST_LOCATION);
-  DALI_TEST_EQUALS(explicitChild.GetEffectiveLanguage(), "ja_JP", TEST_LOCATION);
+  DevelActor::SetLanguage(parent, DevelActor::INHERIT_LANGUAGE);
+  DALI_TEST_CHECK(DevelActor::GetLanguage(parent).Empty());
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(parent), "ko_KR", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(child), "ko_KR", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(grandChild), "ko_KR", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(explicitChild), "ja_JP", TEST_LOCATION);
 
   // Change the explicit language, then clear it with an empty string
-  parent.SetLanguage("ar_EG");
-  parent.SetLanguage("fr_FR");
-  DALI_TEST_EQUALS(parent.GetLanguage(), "fr_FR", TEST_LOCATION);
-  DALI_TEST_EQUALS(grandChild.GetEffectiveLanguage(), "fr_FR", TEST_LOCATION);
+  DevelActor::SetLanguage(parent, "ar_EG");
+  DevelActor::SetLanguage(parent, "fr_FR");
+  DALI_TEST_EQUALS(DevelActor::GetLanguage(parent), "fr_FR", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(grandChild), "fr_FR", TEST_LOCATION);
 
-  parent.SetLanguage("");
-  DALI_TEST_CHECK(parent.GetLanguage().Empty());
-  DALI_TEST_EQUALS(grandChild.GetEffectiveLanguage(), "ko_KR", TEST_LOCATION);
+  DevelActor::SetLanguage(parent, "");
+  DALI_TEST_CHECK(DevelActor::GetLanguage(parent).Empty());
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(grandChild), "ko_KR", TEST_LOCATION);
 
   END_TEST;
 }
@@ -232,28 +232,28 @@ int UtcDaliActorSetLanguageStoredAsGivenP(void)
   tet_infoline("Testing that the language is stored as given and compared as a string");
 
   Actor actor = Actor::New();
-  actor.SetLanguage("ko_KR.UTF-8");
-  DALI_TEST_EQUALS(actor.GetLanguage(), "ko_KR.UTF-8", TEST_LOCATION);
-  actor.SetLanguage("ar-EG");
-  DALI_TEST_EQUALS(actor.GetLanguage(), "ar-EG", TEST_LOCATION);
-  actor.SetLanguage("ko");
-  DALI_TEST_EQUALS(actor.GetLanguage(), "ko", TEST_LOCATION);
-  DALI_TEST_EQUALS(actor.GetEffectiveLanguage(), "ko", TEST_LOCATION);
+  DevelActor::SetLanguage(actor, "ko_KR.UTF-8");
+  DALI_TEST_EQUALS(DevelActor::GetLanguage(actor), "ko_KR.UTF-8", TEST_LOCATION);
+  DevelActor::SetLanguage(actor, "ar-EG");
+  DALI_TEST_EQUALS(DevelActor::GetLanguage(actor), "ar-EG", TEST_LOCATION);
+  DevelActor::SetLanguage(actor, "ko");
+  DALI_TEST_EQUALS(DevelActor::GetLanguage(actor), "ko", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(actor), "ko", TEST_LOCATION);
 
   std::vector<LanguageRecord> records;
 
   Actor parent = Actor::New();
   Actor child  = Actor::New();
   parent.Add(child);
-  parent.SetLanguage("ko_KR");
-  child.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
+  DevelActor::SetLanguage(parent, "ko_KR");
+  DevelActor::LanguageChangedSignal(child).Connect(&application, LanguageRecorder(records));
 
   // The same language with the encoding is a different value
-  parent.SetLanguage("ko_KR.UTF-8");
+  DevelActor::SetLanguage(parent, "ko_KR.UTF-8");
   DALI_TEST_EQUALS(records.size(), 1u, TEST_LOCATION);
   DALI_TEST_EQUALS(records[0].actor, child, TEST_LOCATION);
   DALI_TEST_EQUALS(records[0].language, "ko_KR.UTF-8", TEST_LOCATION);
-  DALI_TEST_EQUALS(child.GetEffectiveLanguage(), "ko_KR.UTF-8", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(child), "ko_KR.UTF-8", TEST_LOCATION);
 
   records.clear();
   END_TEST;
@@ -262,7 +262,7 @@ int UtcDaliActorSetLanguageStoredAsGivenP(void)
 int UtcDaliActorSetLanguageLayerP(void)
 {
   TestApplication application;
-  tet_infoline("Testing Dali::Actor::SetLanguage on a root layer and on a layer");
+  tet_infoline("Testing Dali::DevelActor::SetLanguage on a root layer and on a layer");
 
   application.GetCore().SetDefaultLanguage("ko_KR");
 
@@ -270,12 +270,12 @@ int UtcDaliActorSetLanguageLayerP(void)
 
   Actor onScene = Actor::New();
   application.GetScene().Add(onScene);
-  onScene.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(onScene).Connect(&application, LanguageRecorder(records));
 
   Layer rootLayer = application.GetScene().GetRootLayer();
-  rootLayer.SetLanguage("ar_EG");
-  DALI_TEST_EQUALS(rootLayer.GetLanguage(), "ar_EG", TEST_LOCATION);
-  DALI_TEST_EQUALS(rootLayer.GetEffectiveLanguage(), "ar_EG", TEST_LOCATION);
+  DevelActor::SetLanguage(rootLayer, "ar_EG");
+  DALI_TEST_EQUALS(DevelActor::GetLanguage(rootLayer), "ar_EG", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(rootLayer), "ar_EG", TEST_LOCATION);
   DALI_TEST_EQUALS(records.size(), 1u, TEST_LOCATION);
   DALI_TEST_EQUALS(records[0].actor, onScene, TEST_LOCATION);
   DALI_TEST_EQUALS(records[0].language, "ar_EG", TEST_LOCATION);
@@ -285,15 +285,15 @@ int UtcDaliActorSetLanguageLayerP(void)
   Actor layerChild = Actor::New();
   layer.Add(layerChild);
   application.GetScene().Add(layer);
-  DALI_TEST_EQUALS(layerChild.GetEffectiveLanguage(), "ar_EG", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(layerChild), "ar_EG", TEST_LOCATION);
 
-  layer.SetLanguage("ja_JP");
-  DALI_TEST_EQUALS(layer.GetEffectiveLanguage(), "ja_JP", TEST_LOCATION);
-  DALI_TEST_EQUALS(layerChild.GetEffectiveLanguage(), "ja_JP", TEST_LOCATION);
-  DALI_TEST_EQUALS(onScene.GetEffectiveLanguage(), "ar_EG", TEST_LOCATION);
+  DevelActor::SetLanguage(layer, "ja_JP");
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(layer), "ja_JP", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(layerChild), "ja_JP", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(onScene), "ar_EG", TEST_LOCATION);
 
-  rootLayer.SetLanguage(Actor::INHERIT_LANGUAGE);
-  DALI_TEST_EQUALS(onScene.GetEffectiveLanguage(), "ko_KR", TEST_LOCATION);
+  DevelActor::SetLanguage(rootLayer, DevelActor::INHERIT_LANGUAGE);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(onScene), "ko_KR", TEST_LOCATION);
 
   records.clear();
   END_TEST;
@@ -311,19 +311,19 @@ int UtcDaliActorSetLanguageDefaultLanguageValueP(void)
   Actor parent = Actor::New();
   Actor child  = Actor::New();
   parent.Add(child);
-  child.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(child).Connect(&application, LanguageRecorder(records));
 
   // The effective language does not change
-  parent.SetLanguage("fr_FR");
+  DevelActor::SetLanguage(parent, "fr_FR");
   DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
 
   // The actor no longer follows the default language
   application.GetCore().SetDefaultLanguage("de_DE");
   DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
-  DALI_TEST_EQUALS(child.GetEffectiveLanguage(), "fr_FR", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(child), "fr_FR", TEST_LOCATION);
 
   // Follow the default language again
-  parent.SetLanguage(Actor::INHERIT_LANGUAGE);
+  DevelActor::SetLanguage(parent, DevelActor::INHERIT_LANGUAGE);
   DALI_TEST_EQUALS(records.size(), 1u, TEST_LOCATION);
   DALI_TEST_EQUALS(records[0].actor, child, TEST_LOCATION);
   DALI_TEST_EQUALS(records[0].language, "de_DE", TEST_LOCATION);
@@ -335,7 +335,7 @@ int UtcDaliActorSetLanguageDefaultLanguageValueP(void)
 int UtcDaliActorSetLanguageKeepsLayoutDirectionP(void)
 {
   TestApplication application;
-  tet_infoline("Testing that Dali::Actor::SetLanguage does not change the layout direction");
+  tet_infoline("Testing that Dali::DevelActor::SetLanguage does not change the layout direction");
 
   application.GetCore().SetDefaultLanguage("ko_KR");
 
@@ -350,7 +350,7 @@ int UtcDaliActorSetLanguageKeepsLayoutDirectionP(void)
   parent.LayoutDirectionChangedSignal().Connect(&application, directionCallback);
   child.LayoutDirectionChangedSignal().Connect(&application, directionCallback);
 
-  parent.SetLanguage("ar_EG");
+  DevelActor::SetLanguage(parent, "ar_EG");
 
   DALI_TEST_EQUALS(static_cast<int>(parent.GetLayoutDirection()), static_cast<int>(LayoutDirection::INHERIT), TEST_LOCATION);
   DALI_TEST_EQUALS(static_cast<int>(child.GetLayoutDirection()), static_cast<int>(LayoutDirection::INHERIT), TEST_LOCATION);
@@ -364,7 +364,7 @@ int UtcDaliActorSetLanguageKeepsLayoutDirectionP(void)
 int UtcDaliActorLanguageChangedSignalSetLanguageP(void)
 {
   TestApplication application;
-  tet_infoline("Testing Dali::Actor::LanguageChangedSignal emitted by SetLanguage on an ancestor");
+  tet_infoline("Testing Dali::DevelActor::LanguageChangedSignal emitted by SetLanguage on an ancestor");
 
   application.GetCore().SetDefaultLanguage("ko_KR");
 
@@ -376,10 +376,10 @@ int UtcDaliActorLanguageChangedSignalSetLanguageP(void)
   parent.Add(child);
   child.Add(grandChild);
   application.GetScene().Add(parent);
-  child.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
-  grandChild.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(child).Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(grandChild).Connect(&application, LanguageRecorder(records));
 
-  parent.SetLanguage("ar_EG");
+  DevelActor::SetLanguage(parent, "ar_EG");
   DALI_TEST_EQUALS(records.size(), 2u, TEST_LOCATION);
   DALI_TEST_EQUALS(records[0].actor, child, TEST_LOCATION);
   DALI_TEST_EQUALS(records[0].language, "ar_EG", TEST_LOCATION);
@@ -388,10 +388,10 @@ int UtcDaliActorLanguageChangedSignalSetLanguageP(void)
 
   // The same language again
   records.clear();
-  parent.SetLanguage("ar_EG");
+  DevelActor::SetLanguage(parent, "ar_EG");
   DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
 
-  parent.SetLanguage("ja_JP");
+  DevelActor::SetLanguage(parent, "ja_JP");
   DALI_TEST_EQUALS(records.size(), 2u, TEST_LOCATION);
   DALI_TEST_EQUALS(records[0].actor, child, TEST_LOCATION);
   DALI_TEST_EQUALS(records[0].language, "ja_JP", TEST_LOCATION);
@@ -405,10 +405,10 @@ int UtcDaliActorLanguageChangedSignalSetLanguageP(void)
   Actor detachedGrandChild = Actor::New();
   detachedParent.Add(detachedChild);
   detachedChild.Add(detachedGrandChild);
-  detachedChild.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
-  detachedGrandChild.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(detachedChild).Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(detachedGrandChild).Connect(&application, LanguageRecorder(records));
 
-  detachedParent.SetLanguage("ar_EG");
+  DevelActor::SetLanguage(detachedParent, "ar_EG");
   DALI_TEST_EQUALS(records.size(), 2u, TEST_LOCATION);
   DALI_TEST_EQUALS(records[0].actor, detachedChild, TEST_LOCATION);
   DALI_TEST_EQUALS(records[0].language, "ar_EG", TEST_LOCATION);
@@ -416,10 +416,10 @@ int UtcDaliActorLanguageChangedSignalSetLanguageP(void)
   DALI_TEST_EQUALS(records[1].language, "ar_EG", TEST_LOCATION);
 
   records.clear();
-  detachedParent.SetLanguage("ar_EG");
+  DevelActor::SetLanguage(detachedParent, "ar_EG");
   DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
 
-  detachedParent.SetLanguage("ja_JP");
+  DevelActor::SetLanguage(detachedParent, "ja_JP");
   DALI_TEST_EQUALS(records.size(), 2u, TEST_LOCATION);
   DALI_TEST_EQUALS(records[0].actor, detachedChild, TEST_LOCATION);
   DALI_TEST_EQUALS(records[0].language, "ja_JP", TEST_LOCATION);
@@ -433,21 +433,21 @@ int UtcDaliActorLanguageChangedSignalSetLanguageP(void)
 int UtcDaliActorLanguageChangedSignalSelfP(void)
 {
   TestApplication application;
-  tet_infoline("Testing Dali::Actor::LanguageChangedSignal emitted by SetLanguage on the actor itself");
+  tet_infoline("Testing Dali::DevelActor::LanguageChangedSignal emitted by SetLanguage on the actor itself");
 
   application.GetCore().SetDefaultLanguage("ko_KR");
 
   std::vector<LanguageRecord> records;
 
   Actor actor = Actor::New();
-  actor.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(actor).Connect(&application, LanguageRecorder(records));
 
-  actor.SetLanguage("ar_EG");
+  DevelActor::SetLanguage(actor, "ar_EG");
   DALI_TEST_EQUALS(records.size(), 1u, TEST_LOCATION);
   DALI_TEST_EQUALS(records[0].actor, actor, TEST_LOCATION);
   DALI_TEST_EQUALS(records[0].language, "ar_EG", TEST_LOCATION);
 
-  actor.SetLanguage(Actor::INHERIT_LANGUAGE);
+  DevelActor::SetLanguage(actor, DevelActor::INHERIT_LANGUAGE);
   DALI_TEST_EQUALS(records.size(), 2u, TEST_LOCATION);
   DALI_TEST_EQUALS(records[1].actor, actor, TEST_LOCATION);
   DALI_TEST_EQUALS(records[1].language, "ko_KR", TEST_LOCATION);
@@ -472,17 +472,17 @@ int UtcDaliActorLanguageChangedSignalExplicitSubtreeSkippedP(void)
   parent.Add(explicitChild);
   parent.Add(sibling);
   explicitChild.Add(grandChild);
-  explicitChild.SetLanguage("ko_KR");
-  explicitChild.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
-  grandChild.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
-  sibling.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
+  DevelActor::SetLanguage(explicitChild, "ko_KR");
+  DevelActor::LanguageChangedSignal(explicitChild).Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(grandChild).Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(sibling).Connect(&application, LanguageRecorder(records));
 
-  parent.SetLanguage("ar_EG");
+  DevelActor::SetLanguage(parent, "ar_EG");
   DALI_TEST_EQUALS(records.size(), 1u, TEST_LOCATION);
   DALI_TEST_EQUALS(records[0].actor, sibling, TEST_LOCATION);
   DALI_TEST_EQUALS(records[0].language, "ar_EG", TEST_LOCATION);
-  DALI_TEST_EQUALS(explicitChild.GetEffectiveLanguage(), "ko_KR", TEST_LOCATION);
-  DALI_TEST_EQUALS(grandChild.GetEffectiveLanguage(), "ko_KR", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(explicitChild), "ko_KR", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(grandChild), "ko_KR", TEST_LOCATION);
 
   records.clear();
   END_TEST;
@@ -500,17 +500,17 @@ int UtcDaliActorLanguageChangedSignalEffectiveUnchangedP(void)
   Actor grandParent = Actor::New();
   Actor parent      = Actor::New();
   Actor child       = Actor::New();
-  grandParent.SetLanguage("ar_EG");
+  DevelActor::SetLanguage(grandParent, "ar_EG");
   grandParent.Add(parent);
   parent.Add(child);
-  child.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(child).Connect(&application, LanguageRecorder(records));
 
   // The parent already uses "ar_EG" from the grand parent
-  parent.SetLanguage("ar_EG");
+  DevelActor::SetLanguage(parent, "ar_EG");
   DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
-  parent.SetLanguage(Actor::INHERIT_LANGUAGE);
+  DevelActor::SetLanguage(parent, DevelActor::INHERIT_LANGUAGE);
   DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
-  DALI_TEST_EQUALS(child.GetEffectiveLanguage(), "ar_EG", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(child), "ar_EG", TEST_LOCATION);
 
   END_TEST;
 }
@@ -528,19 +528,19 @@ int UtcDaliActorLanguageChangedSignalEffectiveUnchangedAfterRemoveP(void)
   Actor removed        = Actor::New();
   Actor middle         = Actor::New();
   Actor leaf           = Actor::New();
-  explicitParent.SetLanguage("ar_EG");
+  DevelActor::SetLanguage(explicitParent, "ar_EG");
   explicitParent.Add(removed);
   removed.Add(middle);
   middle.Add(leaf);
-  leaf.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(leaf).Connect(&application, LanguageRecorder(records));
 
   // Removal is not notified: the leaf uses the default language now, but was last notified "ar_EG"
   explicitParent.Remove(removed);
   DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
-  DALI_TEST_EQUALS(leaf.GetEffectiveLanguage(), "ko_KR", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(leaf), "ko_KR", TEST_LOCATION);
 
   // The effective language of the middle actor stays "ko_KR", but its subtree is compared
-  middle.SetLanguage("ko_KR");
+  DevelActor::SetLanguage(middle, "ko_KR");
   DALI_TEST_EQUALS(records.size(), 1u, TEST_LOCATION);
   DALI_TEST_EQUALS(records[0].actor, leaf, TEST_LOCATION);
   DALI_TEST_EQUALS(records[0].language, "ko_KR", TEST_LOCATION);
@@ -549,7 +549,7 @@ int UtcDaliActorLanguageChangedSignalEffectiveUnchangedAfterRemoveP(void)
   Actor plainParent = Actor::New();
   plainParent.Add(removed);
   DALI_TEST_EQUALS(records.size(), 1u, TEST_LOCATION);
-  DALI_TEST_EQUALS(leaf.GetEffectiveLanguage(), "ko_KR", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(leaf), "ko_KR", TEST_LOCATION);
 
   records.clear();
   END_TEST;
@@ -569,18 +569,18 @@ int UtcDaliActorLanguageChangedSignalInitialValueP(void)
   parent.Add(child);
 
   // Changes made before the signal is retrieved are not notified
-  parent.SetLanguage("ar_EG");
-  child.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
+  DevelActor::SetLanguage(parent, "ar_EG");
+  DevelActor::LanguageChangedSignal(child).Connect(&application, LanguageRecorder(records));
   DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
 
   // The value last notified is "ar_EG", not the default language or an empty value, so moving to another
   // "ar_EG" parent notifies nothing
   Actor otherParent = Actor::New();
-  otherParent.SetLanguage("ar_EG");
+  DevelActor::SetLanguage(otherParent, "ar_EG");
   otherParent.Add(child);
   DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
 
-  otherParent.SetLanguage("ja_JP");
+  DevelActor::SetLanguage(otherParent, "ja_JP");
   DALI_TEST_EQUALS(records.size(), 1u, TEST_LOCATION);
   DALI_TEST_EQUALS(records[0].actor, child, TEST_LOCATION);
   DALI_TEST_EQUALS(records[0].language, "ja_JP", TEST_LOCATION);
@@ -603,20 +603,20 @@ int UtcDaliActorLanguageChangedSignalWithoutSlotP(void)
   parent.Add(child);
 
   // Retrieve the signal without connecting
-  child.LanguageChangedSignal();
-  parent.SetLanguage("ar_EG");
+  DevelActor::LanguageChangedSignal(child);
+  DevelActor::SetLanguage(parent, "ar_EG");
 
-  child.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
-  parent.SetLanguage("ar_EG");
+  DevelActor::LanguageChangedSignal(child).Connect(&application, LanguageRecorder(records));
+  DevelActor::SetLanguage(parent, "ar_EG");
   DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
 
   // The value last notified is already "ar_EG", so moving to another "ar_EG" parent notifies nothing
   Actor otherParent = Actor::New();
-  otherParent.SetLanguage("ar_EG");
+  DevelActor::SetLanguage(otherParent, "ar_EG");
   otherParent.Add(child);
   DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
 
-  otherParent.SetLanguage("ja_JP");
+  DevelActor::SetLanguage(otherParent, "ja_JP");
   DALI_TEST_EQUALS(records.size(), 1u, TEST_LOCATION);
   DALI_TEST_EQUALS(records[0].actor, child, TEST_LOCATION);
   DALI_TEST_EQUALS(records[0].language, "ja_JP", TEST_LOCATION);
@@ -628,7 +628,7 @@ int UtcDaliActorLanguageChangedSignalWithoutSlotP(void)
 int UtcDaliActorLanguageChangedSignalAddP(void)
 {
   TestApplication application;
-  tet_infoline("Testing Dali::Actor::LanguageChangedSignal emitted when the actor is added to a parent");
+  tet_infoline("Testing Dali::DevelActor::LanguageChangedSignal emitted when the actor is added to a parent");
 
   application.GetCore().SetDefaultLanguage("fr_FR");
 
@@ -636,9 +636,9 @@ int UtcDaliActorLanguageChangedSignalAddP(void)
 
   Actor japaneseParent = Actor::New();
   Actor child          = Actor::New();
-  japaneseParent.SetLanguage("ja_JP");
+  DevelActor::SetLanguage(japaneseParent, "ja_JP");
   japaneseParent.Add(child);
-  child.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(child).Connect(&application, LanguageRecorder(records));
 
   Actor plainParent = Actor::New();
   plainParent.Add(child);
@@ -651,7 +651,7 @@ int UtcDaliActorLanguageChangedSignalAddP(void)
   DALI_TEST_EQUALS(records.size(), 1u, TEST_LOCATION);
 
   Actor koreanParent = Actor::New();
-  koreanParent.SetLanguage("ko_KR");
+  DevelActor::SetLanguage(koreanParent, "ko_KR");
   koreanParent.Add(child);
   DALI_TEST_EQUALS(records.size(), 2u, TEST_LOCATION);
   DALI_TEST_EQUALS(records[1].actor, child, TEST_LOCATION);
@@ -664,7 +664,7 @@ int UtcDaliActorLanguageChangedSignalAddP(void)
 int UtcDaliActorLanguageChangedSignalAddSubtreeP(void)
 {
   TestApplication application;
-  tet_infoline("Testing Dali::Actor::LanguageChangedSignal emitted for the descendants of an added actor");
+  tet_infoline("Testing Dali::DevelActor::LanguageChangedSignal emitted for the descendants of an added actor");
 
   application.GetCore().SetDefaultLanguage("ko_KR");
 
@@ -677,17 +677,17 @@ int UtcDaliActorLanguageChangedSignalAddSubtreeP(void)
   subtreeRoot.Add(inheriting);
   subtreeRoot.Add(explicitChild);
   explicitChild.Add(underExplicit);
-  explicitChild.SetLanguage("ja_JP");
-  inheriting.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
-  underExplicit.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
+  DevelActor::SetLanguage(explicitChild, "ja_JP");
+  DevelActor::LanguageChangedSignal(inheriting).Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(underExplicit).Connect(&application, LanguageRecorder(records));
 
   Actor parent = Actor::New();
-  parent.SetLanguage("ar_EG");
+  DevelActor::SetLanguage(parent, "ar_EG");
   parent.Add(subtreeRoot);
   DALI_TEST_EQUALS(records.size(), 1u, TEST_LOCATION);
   DALI_TEST_EQUALS(records[0].actor, inheriting, TEST_LOCATION);
   DALI_TEST_EQUALS(records[0].language, "ar_EG", TEST_LOCATION);
-  DALI_TEST_EQUALS(underExplicit.GetEffectiveLanguage(), "ja_JP", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(underExplicit), "ja_JP", TEST_LOCATION);
 
   records.clear();
   END_TEST;
@@ -696,7 +696,7 @@ int UtcDaliActorLanguageChangedSignalAddSubtreeP(void)
 int UtcDaliActorLanguageChangedSignalInsertAboveBelowP(void)
 {
   TestApplication application;
-  tet_infoline("Testing Dali::Actor::LanguageChangedSignal emitted by InsertAbove and InsertBelow");
+  tet_infoline("Testing Dali::DevelActor::LanguageChangedSignal emitted by InsertAbove and InsertBelow");
 
   application.GetCore().SetDefaultLanguage("ko_KR");
 
@@ -705,12 +705,12 @@ int UtcDaliActorLanguageChangedSignalInsertAboveBelowP(void)
   Actor parent = Actor::New();
   Actor target = Actor::New();
   parent.Add(target);
-  parent.SetLanguage("ar_EG");
+  DevelActor::SetLanguage(parent, "ar_EG");
 
   Actor above = Actor::New();
   Actor below = Actor::New();
-  above.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
-  below.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(above).Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(below).Connect(&application, LanguageRecorder(records));
 
   parent.InsertAbove(above, target);
   DALI_TEST_EQUALS(records.size(), 1u, TEST_LOCATION);
@@ -734,7 +734,7 @@ int UtcDaliActorLanguageChangedSignalInsertAboveBelowP(void)
 int UtcDaliActorLanguageChangedSignalSwitchParentP(void)
 {
   TestApplication application;
-  tet_infoline("Testing Dali::Actor::LanguageChangedSignal emitted by DevelActor::SwitchParent");
+  tet_infoline("Testing Dali::DevelActor::LanguageChangedSignal emitted by DevelActor::SwitchParent");
 
   application.GetCore().SetDefaultLanguage("ko_KR");
 
@@ -744,12 +744,12 @@ int UtcDaliActorLanguageChangedSignalSwitchParentP(void)
   Actor newParent = Actor::New();
   application.GetScene().Add(oldParent);
   application.GetScene().Add(newParent);
-  oldParent.SetLanguage("ar_EG");
-  newParent.SetLanguage("ja_JP");
+  DevelActor::SetLanguage(oldParent, "ar_EG");
+  DevelActor::SetLanguage(newParent, "ja_JP");
 
   Actor child = Actor::New();
   oldParent.Add(child);
-  child.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(child).Connect(&application, LanguageRecorder(records));
 
   DevelActor::SwitchParent(child, newParent);
   DALI_TEST_EQUALS(child.GetParent(), newParent, TEST_LOCATION);
@@ -764,7 +764,7 @@ int UtcDaliActorLanguageChangedSignalSwitchParentP(void)
 int UtcDaliActorLanguageChangedSignalNotEmittedOnDetachP(void)
 {
   TestApplication application;
-  tet_infoline("Testing that Dali::Actor::LanguageChangedSignal is not emitted when the actor is removed");
+  tet_infoline("Testing that Dali::DevelActor::LanguageChangedSignal is not emitted when the actor is removed");
 
   application.GetCore().SetDefaultLanguage("ko_KR");
 
@@ -772,14 +772,14 @@ int UtcDaliActorLanguageChangedSignalNotEmittedOnDetachP(void)
 
   Actor parent = Actor::New();
   Actor child  = Actor::New();
-  parent.SetLanguage("ar_EG");
+  DevelActor::SetLanguage(parent, "ar_EG");
   parent.Add(child);
-  child.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(child).Connect(&application, LanguageRecorder(records));
 
   // Remove()
   parent.Remove(child);
   DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
-  DALI_TEST_EQUALS(child.GetEffectiveLanguage(), "ko_KR", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(child), "ko_KR", TEST_LOCATION);
   parent.Add(child);
   DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
 
@@ -802,12 +802,12 @@ int UtcDaliActorLanguageChangedSignalNotEmittedOnDetachP(void)
 
   // The value last notified is still "ar_EG"
   Actor secondParent = Actor::New();
-  secondParent.SetLanguage("ar_EG");
+  DevelActor::SetLanguage(secondParent, "ar_EG");
   secondParent.Add(child);
   DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
 
   Actor thirdParent = Actor::New();
-  thirdParent.SetLanguage("ja_JP");
+  DevelActor::SetLanguage(thirdParent, "ja_JP");
   thirdParent.Add(child);
   DALI_TEST_EQUALS(records.size(), 1u, TEST_LOCATION);
   DALI_TEST_EQUALS(records[0].actor, child, TEST_LOCATION);
@@ -820,7 +820,7 @@ int UtcDaliActorLanguageChangedSignalNotEmittedOnDetachP(void)
 int UtcDaliActorLanguageChangedSignalSceneDiscardP(void)
 {
   TestApplication application;
-  tet_infoline("Testing that Dali::Actor::LanguageChangedSignal is not emitted when a scene is discarded");
+  tet_infoline("Testing that Dali::DevelActor::LanguageChangedSignal is not emitted when a scene is discarded");
 
   application.GetCore().SetDefaultLanguage("ko_KR");
 
@@ -834,11 +834,11 @@ int UtcDaliActorLanguageChangedSignalSceneDiscardP(void)
   Dali::Integration::Scene scene = Dali::Integration::Scene::New(rtInfo, Size(480.0f, 800.0f));
   DALI_TEST_CHECK(scene);
 
-  scene.GetRootLayer().SetLanguage("ar_EG");
+  DevelActor::SetLanguage(scene.GetRootLayer(), "ar_EG");
   Actor child = Actor::New();
   scene.Add(child);
-  child.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
-  DALI_TEST_EQUALS(child.GetEffectiveLanguage(), "ar_EG", TEST_LOCATION);
+  DevelActor::LanguageChangedSignal(child).Connect(&application, LanguageRecorder(records));
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(child), "ar_EG", TEST_LOCATION);
 
   application.SendNotification();
   application.Render(0);
@@ -853,7 +853,7 @@ int UtcDaliActorLanguageChangedSignalSceneDiscardP(void)
 
   DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
   DALI_TEST_CHECK(!child.GetParent());
-  DALI_TEST_EQUALS(child.GetEffectiveLanguage(), "ko_KR", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(child), "ko_KR", TEST_LOCATION);
 
   // The comparison is made when the actor is added again
   application.GetScene().Add(child);
@@ -875,7 +875,7 @@ int UtcDaliActorLanguageChangedSignalSceneDiscardP(void)
 int UtcDaliActorLanguageChangedSignalDefaultLanguageP(void)
 {
   TestApplication application;
-  tet_infoline("Testing Dali::Actor::LanguageChangedSignal emitted when the default language changes");
+  tet_infoline("Testing Dali::DevelActor::LanguageChangedSignal emitted when the default language changes");
 
   application.GetCore().SetDefaultLanguage("ko_KR");
 
@@ -886,15 +886,15 @@ int UtcDaliActorLanguageChangedSignalDefaultLanguageP(void)
 
   Actor explicitParent = Actor::New();
   Actor underExplicit  = Actor::New();
-  explicitParent.SetLanguage("ar_EG");
+  DevelActor::SetLanguage(explicitParent, "ar_EG");
   explicitParent.Add(underExplicit);
   application.GetScene().Add(explicitParent);
 
   Actor detached = Actor::New();
 
-  onScene.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
-  underExplicit.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
-  detached.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(onScene).Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(underExplicit).Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(detached).Connect(&application, LanguageRecorder(records));
 
   application.GetCore().SetDefaultLanguage("fr_FR");
   DALI_TEST_EQUALS(records.size(), 2u, TEST_LOCATION);
@@ -907,7 +907,7 @@ int UtcDaliActorLanguageChangedSignalDefaultLanguageP(void)
   DALI_TEST_EQUALS(detachedLanguages.size(), 1u, TEST_LOCATION);
   DALI_TEST_EQUALS(detachedLanguages[0], "fr_FR", TEST_LOCATION);
   DALI_TEST_EQUALS(GetRecordedLanguages(records, underExplicit).size(), 0u, TEST_LOCATION);
-  DALI_TEST_EQUALS(underExplicit.GetEffectiveLanguage(), "ar_EG", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(underExplicit), "ar_EG", TEST_LOCATION);
 
   // The same language again
   records.clear();
@@ -925,17 +925,17 @@ int UtcDaliActorLanguageChangedSignalFirstDefaultLanguageP(void)
   std::vector<LanguageRecord> records;
 
   Actor actor = Actor::New();
-  actor.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
-  DALI_TEST_CHECK(actor.GetEffectiveLanguage().Empty());
+  DevelActor::LanguageChangedSignal(actor).Connect(&application, LanguageRecorder(records));
+  DALI_TEST_CHECK(DevelActor::GetEffectiveLanguage(actor).Empty());
 
   application.GetCore().SetDefaultLanguage("ko_KR");
   DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
-  DALI_TEST_EQUALS(actor.GetEffectiveLanguage(), "ko_KR", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(actor), "ko_KR", TEST_LOCATION);
 
   // An explicit language elsewhere makes the attach compare the languages:
   // the value last notified has become "ko_KR", so there is nothing to notify.
   Actor other = Actor::New();
-  other.SetLanguage("ja_JP");
+  DevelActor::SetLanguage(other, "ja_JP");
   application.GetScene().Add(actor);
   DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
 
@@ -951,23 +951,23 @@ int UtcDaliActorLanguageChangedSignalFirstDefaultLanguageP(void)
 int UtcDaliActorLanguageChangedSignalBeforeDefaultLanguageP(void)
 {
   TestApplication application;
-  tet_infoline("Testing Dali::Actor::LanguageChangedSignal before the default language is set");
+  tet_infoline("Testing Dali::DevelActor::LanguageChangedSignal before the default language is set");
 
   std::vector<LanguageRecord> records;
 
   Actor parent = Actor::New();
   Actor child  = Actor::New();
   parent.Add(child);
-  child.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(child).Connect(&application, LanguageRecorder(records));
 
-  parent.SetLanguage("ar_EG");
+  DevelActor::SetLanguage(parent, "ar_EG");
   DALI_TEST_EQUALS(records.size(), 1u, TEST_LOCATION);
   DALI_TEST_EQUALS(records[0].language, "ar_EG", TEST_LOCATION);
 
-  parent.SetLanguage(Actor::INHERIT_LANGUAGE);
+  DevelActor::SetLanguage(parent, DevelActor::INHERIT_LANGUAGE);
   DALI_TEST_EQUALS(records.size(), 2u, TEST_LOCATION);
   DALI_TEST_CHECK(records[1].language.empty());
-  DALI_TEST_CHECK(child.GetEffectiveLanguage().Empty());
+  DALI_TEST_CHECK(DevelActor::GetEffectiveLanguage(child).Empty());
 
   records.clear();
   END_TEST;
@@ -984,13 +984,13 @@ int UtcDaliActorLanguageChangedSignalRecountP(void)
 
   Actor explicitParent = Actor::New();
   Actor child          = Actor::New();
-  explicitParent.SetLanguage("ar_EG");
+  DevelActor::SetLanguage(explicitParent, "ar_EG");
   explicitParent.Add(child);
-  child.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(child).Connect(&application, LanguageRecorder(records));
 
   Actor onScene = Actor::New();
   application.GetScene().Add(onScene);
-  onScene.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(onScene).Connect(&application, LanguageRecorder(records));
 
   application.GetCore().SetDefaultLanguage("fr_FR");
   DALI_TEST_EQUALS(records.size(), 1u, TEST_LOCATION);
@@ -1019,24 +1019,24 @@ int UtcDaliActorLanguageChangedSignalRecountFirstDefaultLanguageP(void)
   std::vector<LanguageRecord> records;
 
   Actor follower = Actor::New();
-  follower.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(follower).Connect(&application, LanguageRecorder(records));
 
   Actor explicitParent = Actor::New();
   Actor child          = Actor::New();
-  explicitParent.SetLanguage("ar_EG");
+  DevelActor::SetLanguage(explicitParent, "ar_EG");
   explicitParent.Add(child);
-  child.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(child).Connect(&application, LanguageRecorder(records));
 
   // Last notified "ko_KR": it differs from the empty default language, but not from the first one below
   Actor sameParent = Actor::New();
   Actor sameChild  = Actor::New();
-  sameParent.SetLanguage("ko_KR");
+  DevelActor::SetLanguage(sameParent, "ko_KR");
   sameParent.Add(sameChild);
-  sameChild.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(sameChild).Connect(&application, LanguageRecorder(records));
 
   application.GetCore().SetDefaultLanguage("ko_KR");
   DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
-  DALI_TEST_EQUALS(follower.GetEffectiveLanguage(), "ko_KR", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(follower), "ko_KR", TEST_LOCATION);
 
   // No explicit language is left, but the child was last notified "ar_EG"
   sameParent.Reset();
@@ -1049,7 +1049,7 @@ int UtcDaliActorLanguageChangedSignalRecountFirstDefaultLanguageP(void)
   // The value last notified to sameChild already equals its effective language
   application.GetScene().Add(sameChild);
   DALI_TEST_EQUALS(records.size(), 1u, TEST_LOCATION);
-  DALI_TEST_EQUALS(sameChild.GetEffectiveLanguage(), "ko_KR", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(sameChild), "ko_KR", TEST_LOCATION);
 
   records.clear();
   END_TEST;
@@ -1070,17 +1070,17 @@ int UtcDaliActorLanguageChangedSignalCallbackSetLanguageP(void)
   parent.Add(first);
   parent.Add(second);
 
-  first.LanguageChangedSignal().Connect(&application, [&records, &parent](Actor signalActor, StringView signalLanguage)
+  DevelActor::LanguageChangedSignal(first).Connect(&application, [&records, &parent](Actor signalActor, StringView signalLanguage)
   {
     records.push_back({signalActor, Dali::Integration::ToStdString(signalLanguage)});
     if(signalLanguage == "ar_EG")
     {
-      parent.SetLanguage("ja_JP");
+      DevelActor::SetLanguage(parent, "ja_JP");
     }
   });
-  second.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(second).Connect(&application, LanguageRecorder(records));
 
-  parent.SetLanguage("ar_EG");
+  DevelActor::SetLanguage(parent, "ar_EG");
 
   // The first child receives both values in order; the second child receives only the newest value
   std::vector<std::string> firstLanguages = GetRecordedLanguages(records, first);
@@ -1090,8 +1090,8 @@ int UtcDaliActorLanguageChangedSignalCallbackSetLanguageP(void)
   std::vector<std::string> secondLanguages = GetRecordedLanguages(records, second);
   DALI_TEST_EQUALS(secondLanguages.size(), 1u, TEST_LOCATION);
   DALI_TEST_EQUALS(secondLanguages[0], "ja_JP", TEST_LOCATION);
-  DALI_TEST_EQUALS(first.GetEffectiveLanguage(), "ja_JP", TEST_LOCATION);
-  DALI_TEST_EQUALS(second.GetEffectiveLanguage(), "ja_JP", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(first), "ja_JP", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(second), "ja_JP", TEST_LOCATION);
 
   records.clear();
   END_TEST;
@@ -1111,21 +1111,21 @@ int UtcDaliActorLanguageChangedSignalCallbackSetOwnLanguageP(void)
   parent.Add(child);
 
   // Falls back to another language when the language is not supported
-  child.LanguageChangedSignal().Connect(&application, [&records](Actor signalActor, StringView signalLanguage)
+  DevelActor::LanguageChangedSignal(child).Connect(&application, [&records](Actor signalActor, StringView signalLanguage)
   {
     records.push_back({signalActor, Dali::Integration::ToStdString(signalLanguage)});
     if(signalLanguage == "xx_XX")
     {
-      signalActor.SetLanguage("en_US");
+      DevelActor::SetLanguage(signalActor, "en_US");
     }
   });
 
-  parent.SetLanguage("xx_XX");
+  DevelActor::SetLanguage(parent, "xx_XX");
   DALI_TEST_EQUALS(records.size(), 2u, TEST_LOCATION);
   DALI_TEST_EQUALS(records[0].language, "xx_XX", TEST_LOCATION);
   DALI_TEST_EQUALS(records[1].language, "en_US", TEST_LOCATION);
-  DALI_TEST_EQUALS(child.GetLanguage(), "en_US", TEST_LOCATION);
-  DALI_TEST_EQUALS(child.GetEffectiveLanguage(), "en_US", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetLanguage(child), "en_US", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(child), "en_US", TEST_LOCATION);
 
   records.clear();
   END_TEST;
@@ -1145,12 +1145,12 @@ int UtcDaliActorLanguageChangedSignalCallbackMoveP(void)
   Actor moved     = Actor::New();
   Actor removed   = Actor::New();
   Actor newParent = Actor::New();
-  newParent.SetLanguage("ja_JP");
+  DevelActor::SetLanguage(newParent, "ja_JP");
   parent.Add(first);
   parent.Add(moved);
   parent.Add(removed);
 
-  first.LanguageChangedSignal().Connect(&application, [&records, &moved, &removed, &newParent](Actor signalActor, StringView signalLanguage)
+  DevelActor::LanguageChangedSignal(first).Connect(&application, [&records, &moved, &removed, &newParent](Actor signalActor, StringView signalLanguage)
   {
     records.push_back({signalActor, Dali::Integration::ToStdString(signalLanguage)});
     if(signalLanguage == "ar_EG")
@@ -1159,10 +1159,10 @@ int UtcDaliActorLanguageChangedSignalCallbackMoveP(void)
       removed.Unparent();
     }
   });
-  moved.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
-  removed.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(moved).Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(removed).Connect(&application, LanguageRecorder(records));
 
-  parent.SetLanguage("ar_EG");
+  DevelActor::SetLanguage(parent, "ar_EG");
 
   std::vector<std::string> firstLanguages = GetRecordedLanguages(records, first);
   DALI_TEST_EQUALS(firstLanguages.size(), 1u, TEST_LOCATION);
@@ -1177,7 +1177,7 @@ int UtcDaliActorLanguageChangedSignalCallbackMoveP(void)
   // The removed actor uses the default language again, which is the value last notified
   DALI_TEST_EQUALS(GetRecordedLanguages(records, removed).size(), 0u, TEST_LOCATION);
   DALI_TEST_CHECK(!removed.GetParent());
-  DALI_TEST_EQUALS(removed.GetEffectiveLanguage(), "ko_KR", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(removed), "ko_KR", TEST_LOCATION);
 
   records.clear();
   END_TEST;
@@ -1202,7 +1202,7 @@ int UtcDaliActorLanguageChangedSignalCallbackDestroyP(void)
     WeakHandle<Actor> weakDropped(dropped);
     bool              aliveInCallback = false;
 
-    first.LanguageChangedSignal().Connect(&application, [&dropped, &weakDropped, &aliveInCallback](Actor, StringView)
+    DevelActor::LanguageChangedSignal(first).Connect(&application, [&dropped, &weakDropped, &aliveInCallback](Actor, StringView)
     {
       if(dropped)
       {
@@ -1212,9 +1212,9 @@ int UtcDaliActorLanguageChangedSignalCallbackDestroyP(void)
         aliveInCallback = static_cast<bool>(weakDropped.GetHandle());
       }
     });
-    dropped.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
+    DevelActor::LanguageChangedSignal(dropped).Connect(&application, LanguageRecorder(records));
 
-    parent.SetLanguage("ar_EG");
+    DevelActor::SetLanguage(parent, "ar_EG");
     DALI_TEST_CHECK(aliveInCallback);
     DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
     DALI_TEST_CHECK(!dropped);
@@ -1231,12 +1231,12 @@ int UtcDaliActorLanguageChangedSignalCallbackDestroyP(void)
     std::vector<LanguageRecord> createdRecords;
     Actor                       created;
 
-    first.LanguageChangedSignal().Connect(&application, [&application, &createdRecords, &created, &collected](Actor, StringView)
+    DevelActor::LanguageChangedSignal(first).Connect(&application, [&application, &createdRecords, &created, &collected](Actor, StringView)
     {
       if(!created)
       {
         created = Actor::New();
-        created.LanguageChangedSignal().Connect(&application, LanguageRecorder(createdRecords));
+        DevelActor::LanguageChangedSignal(created).Connect(&application, LanguageRecorder(createdRecords));
       }
       if(collected)
       {
@@ -1244,7 +1244,7 @@ int UtcDaliActorLanguageChangedSignalCallbackDestroyP(void)
         collected.Reset();
       }
     });
-    collected.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
+    DevelActor::LanguageChangedSignal(collected).Connect(&application, LanguageRecorder(records));
 
     application.GetCore().SetDefaultLanguage("fr_FR");
 
@@ -1256,7 +1256,7 @@ int UtcDaliActorLanguageChangedSignalCallbackDestroyP(void)
     // An actor whose signal is created during the emission is not notified
     DALI_TEST_CHECK(created);
     DALI_TEST_EQUALS(createdRecords.size(), 0u, TEST_LOCATION);
-    DALI_TEST_EQUALS(created.GetEffectiveLanguage(), "fr_FR", TEST_LOCATION);
+    DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(created), "fr_FR", TEST_LOCATION);
 
     records.clear();
     first.Unparent();
@@ -1268,14 +1268,14 @@ int UtcDaliActorLanguageChangedSignalCallbackDestroyP(void)
 int UtcDaliActorLanguageChangedSignalAfterAttachP(void)
 {
   TestApplication application;
-  tet_infoline("Testing that Dali::Actor::LanguageChangedSignal on attach is emitted after the attach is complete");
+  tet_infoline("Testing that Dali::DevelActor::LanguageChangedSignal on attach is emitted after the attach is complete");
 
   application.GetCore().SetDefaultLanguage("ko_KR");
 
   Actor parent = Actor::New();
   application.GetScene().Add(parent);
   parent.SetLayoutDirection(LayoutDirection::RIGHT_TO_LEFT);
-  parent.SetLanguage("ar_EG");
+  DevelActor::SetLanguage(parent, "ar_EG");
 
   bool childAdded = false;
   parent.ChildAddedSignal().Connect(&application, [&childAdded](Actor, Actor)
@@ -1288,7 +1288,7 @@ int UtcDaliActorLanguageChangedSignalAfterAttachP(void)
   std::string           languageInCallback;
 
   Actor child = Actor::New();
-  child.LanguageChangedSignal().Connect(&application, [&](Actor signalActor, StringView signalLanguage)
+  DevelActor::LanguageChangedSignal(child).Connect(&application, [&](Actor signalActor, StringView signalLanguage)
   {
     called               = true;
     childAddedInCallback = childAdded;
@@ -1310,35 +1310,35 @@ int UtcDaliActorLanguageChangedSignalAfterAttachP(void)
 int UtcDaliActorLanguageChangedSignalByNameP(void)
 {
   TestApplication application;
-  tet_infoline("Testing that Dali::Actor::LanguageChangedSignal can be connected by name");
+  tet_infoline("Testing that Dali::DevelActor::LanguageChangedSignal can be connected by name");
 
   application.GetCore().SetDefaultLanguage("ko_KR");
 
   Actor actor        = Actor::New();
   bool  signalCalled = false;
   DALI_TEST_CHECK(actor.ConnectSignal(&application, "languageChanged", LanguageChangedVoidFunctor(signalCalled)));
-  DALI_TEST_EQUALS(actor.LanguageChangedSignal().GetConnectionCount(), 1u, TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::LanguageChangedSignal(actor).GetConnectionCount(), 1u, TEST_LOCATION);
   DALI_TEST_CHECK(!signalCalled);
 
-  actor.SetLanguage("ar_EG");
+  DevelActor::SetLanguage(actor, "ar_EG");
   DALI_TEST_CHECK(signalCalled);
-  DALI_TEST_EQUALS(actor.GetEffectiveLanguage(), "ar_EG", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(actor), "ar_EG", TEST_LOCATION);
 
   // The same language again
   signalCalled = false;
-  actor.SetLanguage("ar_EG");
+  DevelActor::SetLanguage(actor, "ar_EG");
   DALI_TEST_CHECK(!signalCalled);
 
   // Follow the default language again
-  actor.SetLanguage(Actor::INHERIT_LANGUAGE);
+  DevelActor::SetLanguage(actor, DevelActor::INHERIT_LANGUAGE);
   DALI_TEST_CHECK(signalCalled);
-  DALI_TEST_EQUALS(actor.GetEffectiveLanguage(), "ko_KR", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(actor), "ko_KR", TEST_LOCATION);
 
   // A default language change
   signalCalled = false;
   application.GetCore().SetDefaultLanguage("fr_FR");
   DALI_TEST_CHECK(signalCalled);
-  DALI_TEST_EQUALS(actor.GetEffectiveLanguage(), "fr_FR", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(actor), "fr_FR", TEST_LOCATION);
 
   END_TEST;
 }
@@ -1357,18 +1357,18 @@ int UtcDaliActorLanguageDestroyP(void)
     Actor parent = Actor::New();
     Actor child  = Actor::New();
     parent.Add(child);
-    parent.SetLanguage("ar_EG");
+    DevelActor::SetLanguage(parent, "ar_EG");
     {
       ConnectionTracker tracker;
-      parent.LanguageChangedSignal().Connect(&tracker, LanguageRecorder(records));
-      child.LanguageChangedSignal().Connect(&tracker, LanguageRecorder(records));
+      DevelActor::LanguageChangedSignal(parent).Connect(&tracker, LanguageRecorder(records));
+      DevelActor::LanguageChangedSignal(child).Connect(&tracker, LanguageRecorder(records));
       DALI_TEST_EQUALS(tracker.GetConnectionCount(), 2u, TEST_LOCATION);
     }
 
     parent.Reset();
     DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
     DALI_TEST_CHECK(!child.GetParent());
-    DALI_TEST_EQUALS(child.GetEffectiveLanguage(), "ko_KR", TEST_LOCATION);
+    DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(child), "ko_KR", TEST_LOCATION);
   }
 
   // The connection tracker outlives the actor
@@ -1378,9 +1378,9 @@ int UtcDaliActorLanguageDestroyP(void)
     {
       Actor parent = Actor::New();
       parent.Add(child);
-      parent.SetLanguage("ar_EG");
-      parent.LanguageChangedSignal().Connect(&tracker, LanguageRecorder(records));
-      child.LanguageChangedSignal().Connect(&tracker, LanguageRecorder(records));
+      DevelActor::SetLanguage(parent, "ar_EG");
+      DevelActor::LanguageChangedSignal(parent).Connect(&tracker, LanguageRecorder(records));
+      DevelActor::LanguageChangedSignal(child).Connect(&tracker, LanguageRecorder(records));
       DALI_TEST_EQUALS(tracker.GetConnectionCount(), 2u, TEST_LOCATION);
     }
 
@@ -1388,7 +1388,7 @@ int UtcDaliActorLanguageDestroyP(void)
     DALI_TEST_EQUALS(tracker.GetConnectionCount(), 1u, TEST_LOCATION);
     DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
     DALI_TEST_CHECK(!child.GetParent());
-    DALI_TEST_EQUALS(child.GetEffectiveLanguage(), "ko_KR", TEST_LOCATION);
+    DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(child), "ko_KR", TEST_LOCATION);
 
     child.Reset();
     DALI_TEST_EQUALS(tracker.GetConnectionCount(), 0u, TEST_LOCATION);
@@ -1412,10 +1412,10 @@ int UtcDaliActorLanguageAfterCoreDestroyedP(void)
     detached = Actor::New();
     onScene  = Actor::New();
     application.GetScene().Add(onScene);
-    detached.SetLanguage("ar_EG");
-    onScene.SetLanguage("ja_JP");
-    detached.LanguageChangedSignal().Connect(&tracker, LanguageRecorder(records));
-    onScene.LanguageChangedSignal().Connect(&tracker, LanguageRecorder(records));
+    DevelActor::SetLanguage(detached, "ar_EG");
+    DevelActor::SetLanguage(onScene, "ja_JP");
+    DevelActor::LanguageChangedSignal(detached).Connect(&tracker, LanguageRecorder(records));
+    DevelActor::LanguageChangedSignal(onScene).Connect(&tracker, LanguageRecorder(records));
     DALI_TEST_EQUALS(tracker.GetConnectionCount(), 2u, TEST_LOCATION);
   }
 
@@ -1423,14 +1423,14 @@ int UtcDaliActorLanguageAfterCoreDestroyedP(void)
   DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
   DALI_TEST_EQUALS(tracker.GetConnectionCount(), 0u, TEST_LOCATION);
 
-  DALI_TEST_CHECK(detached.GetLanguage().Empty());
-  DALI_TEST_CHECK(detached.GetEffectiveLanguage().Empty());
-  DALI_TEST_CHECK(onScene.GetLanguage().Empty());
-  DALI_TEST_CHECK(onScene.GetEffectiveLanguage().Empty());
+  DALI_TEST_CHECK(DevelActor::GetLanguage(detached).Empty());
+  DALI_TEST_CHECK(DevelActor::GetEffectiveLanguage(detached).Empty());
+  DALI_TEST_CHECK(DevelActor::GetLanguage(onScene).Empty());
+  DALI_TEST_CHECK(DevelActor::GetEffectiveLanguage(onScene).Empty());
 
   // SetLanguage does nothing without Core
-  detached.SetLanguage("ja_JP");
-  DALI_TEST_CHECK(detached.GetLanguage().Empty());
+  DevelActor::SetLanguage(detached, "ja_JP");
+  DALI_TEST_CHECK(DevelActor::GetLanguage(detached).Empty());
 
   detached.Reset();
   onScene.Reset();
@@ -1441,7 +1441,7 @@ int UtcDaliActorLanguageAfterCoreDestroyedP(void)
 
 int UtcDaliActorLanguageChangedSignalWithoutCoreP(void)
 {
-  tet_infoline("Testing that Dali::Actor::LanguageChangedSignal can be connected and disconnected without Core, and is never emitted");
+  tet_infoline("Testing that Dali::DevelActor::LanguageChangedSignal can be connected and disconnected without Core, and is never emitted");
 
   std::vector<LanguageRecord> records;
   LanguageReceiver            receiver(records);
@@ -1449,7 +1449,7 @@ int UtcDaliActorLanguageChangedSignalWithoutCoreP(void)
   {
     TestApplication application;
     actor = Actor::New();
-    actor.LanguageChangedSignal().Connect(&receiver, &LanguageReceiver::OnLanguageChanged);
+    DevelActor::LanguageChangedSignal(actor).Connect(&receiver, &LanguageReceiver::OnLanguageChanged);
     DALI_TEST_EQUALS(receiver.GetConnectionCount(), 1u, TEST_LOCATION);
   }
 
@@ -1459,29 +1459,29 @@ int UtcDaliActorLanguageChangedSignalWithoutCoreP(void)
   try
   {
     // Disconnecting after Core destruction, e.g. in a destructor at exit, does nothing
-    actor.LanguageChangedSignal().Disconnect(&receiver, &LanguageReceiver::OnLanguageChanged);
+    DevelActor::LanguageChangedSignal(actor).Disconnect(&receiver, &LanguageReceiver::OnLanguageChanged);
     DALI_TEST_EQUALS(receiver.GetConnectionCount(), 0u, TEST_LOCATION);
 
     // A member function can be connected and disconnected
-    actor.LanguageChangedSignal().Connect(&receiver, &LanguageReceiver::OnLanguageChanged);
+    DevelActor::LanguageChangedSignal(actor).Connect(&receiver, &LanguageReceiver::OnLanguageChanged);
     DALI_TEST_EQUALS(receiver.GetConnectionCount(), 1u, TEST_LOCATION);
-    DALI_TEST_EQUALS(actor.LanguageChangedSignal().GetConnectionCount(), 1u, TEST_LOCATION);
+    DALI_TEST_EQUALS(DevelActor::LanguageChangedSignal(actor).GetConnectionCount(), 1u, TEST_LOCATION);
 
     // SetLanguage does nothing without Core, so nothing is emitted
-    actor.SetLanguage("ar_EG");
+    DevelActor::SetLanguage(actor, "ar_EG");
     DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
 
-    actor.LanguageChangedSignal().Disconnect(&receiver, &LanguageReceiver::OnLanguageChanged);
+    DevelActor::LanguageChangedSignal(actor).Disconnect(&receiver, &LanguageReceiver::OnLanguageChanged);
     DALI_TEST_EQUALS(receiver.GetConnectionCount(), 0u, TEST_LOCATION);
-    DALI_TEST_CHECK(actor.LanguageChangedSignal().Empty());
+    DALI_TEST_CHECK(DevelActor::LanguageChangedSignal(actor).Empty());
 
     // A functor is disconnected when its tracker is destroyed
     {
       ConnectionTracker tracker;
-      actor.LanguageChangedSignal().Connect(&tracker, LanguageRecorder(records));
+      DevelActor::LanguageChangedSignal(actor).Connect(&tracker, LanguageRecorder(records));
       DALI_TEST_EQUALS(tracker.GetConnectionCount(), 1u, TEST_LOCATION);
     }
-    DALI_TEST_CHECK(actor.LanguageChangedSignal().Empty());
+    DALI_TEST_CHECK(DevelActor::LanguageChangedSignal(actor).Empty());
   }
   catch(Dali::DaliException& e)
   {
@@ -1506,13 +1506,13 @@ int UtcDaliCoreSetDefaultLanguageP(void)
 
   Actor follower = Actor::New();
   application.GetScene().Add(follower);
-  follower.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(follower).Connect(&application, LanguageRecorder(records));
 
   Actor explicitParent = Actor::New();
   Actor child          = Actor::New();
-  explicitParent.SetLanguage("ar_EG");
+  DevelActor::SetLanguage(explicitParent, "ar_EG");
   explicitParent.Add(child);
-  child.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(child).Connect(&application, LanguageRecorder(records));
 
   // The same value is not notified
   application.GetCore().SetDefaultLanguage("ko_KR");
@@ -1523,13 +1523,13 @@ int UtcDaliCoreSetDefaultLanguageP(void)
   DALI_TEST_EQUALS(records.size(), 1u, TEST_LOCATION);
   DALI_TEST_EQUALS(records[0].actor, follower, TEST_LOCATION);
   DALI_TEST_CHECK(records[0].language.empty());
-  DALI_TEST_CHECK(follower.GetEffectiveLanguage().Empty());
+  DALI_TEST_CHECK(DevelActor::GetEffectiveLanguage(follower).Empty());
 
   application.GetCore().SetDefaultLanguage("fr_FR");
   DALI_TEST_EQUALS(records.size(), 2u, TEST_LOCATION);
   DALI_TEST_EQUALS(records[1].actor, follower, TEST_LOCATION);
   DALI_TEST_EQUALS(records[1].language, "fr_FR", TEST_LOCATION);
-  DALI_TEST_EQUALS(child.GetEffectiveLanguage(), "ar_EG", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(child), "ar_EG", TEST_LOCATION);
 
   records.clear();
   END_TEST;
@@ -1548,31 +1548,31 @@ int UtcDaliDevelActorGetInheritedLanguageP(void)
   parent.Add(child);
   application.GetScene().Add(root);
 
-  DALI_TEST_CHECK(child.GetLanguage().Empty());
-  DALI_TEST_EQUALS(child.GetEffectiveLanguage(), "ko_KR", TEST_LOCATION);
+  DALI_TEST_CHECK(DevelActor::GetLanguage(child).Empty());
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(child), "ko_KR", TEST_LOCATION);
   DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child).Empty());
 
-  root.SetLanguage("zh_CN");
+  DevelActor::SetLanguage(root, "zh_CN");
   DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child) == "zh_CN");
-  parent.SetLanguage("ja_JP");
-  root.SetLanguage("ko_KR");
+  DevelActor::SetLanguage(parent, "ja_JP");
+  DevelActor::SetLanguage(root, "ko_KR");
   DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child) == "ja_JP");
-  DALI_TEST_CHECK(child.GetLanguage().Empty());
-  DALI_TEST_EQUALS(child.GetEffectiveLanguage(), "ja_JP", TEST_LOCATION);
+  DALI_TEST_CHECK(DevelActor::GetLanguage(child).Empty());
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(child), "ja_JP", TEST_LOCATION);
 
-  child.SetLanguage("en_US");
+  DevelActor::SetLanguage(child, "en_US");
   DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child) == "en_US");
-  child.SetLanguage("");
+  DevelActor::SetLanguage(child, "");
   DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child) == "ja_JP");
-  parent.SetLanguage("zh_CN");
+  DevelActor::SetLanguage(parent, "zh_CN");
   DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child) == "zh_CN");
-  parent.SetLanguage("");
+  DevelActor::SetLanguage(parent, "");
   DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child) == "ko_KR");
-  root.SetLanguage("");
+  DevelActor::SetLanguage(root, "");
   DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child).Empty());
-  child.SetLanguage("ko_KR");
+  DevelActor::SetLanguage(child, "ko_KR");
   DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child) == "ko_KR");
-  child.SetLanguage("");
+  DevelActor::SetLanguage(child, "");
   DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child).Empty());
 
   END_TEST;
@@ -1589,29 +1589,29 @@ int UtcDaliDevelActorGetInheritedLanguageDefaultP(void)
   parent.Add(child);
   application.GetScene().Add(parent);
   std::vector<LanguageRecord> records;
-  child.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(child).Connect(&application, LanguageRecorder(records));
 
-  parent.SetLanguage("ko_KR");
-  DALI_TEST_CHECK(child.GetLanguage().Empty());
-  DALI_TEST_EQUALS(child.GetEffectiveLanguage(), "ko_KR", TEST_LOCATION);
+  DevelActor::SetLanguage(parent, "ko_KR");
+  DALI_TEST_CHECK(DevelActor::GetLanguage(child).Empty());
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(child), "ko_KR", TEST_LOCATION);
   DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child) == "ko_KR");
-  parent.SetLanguage("");
+  DevelActor::SetLanguage(parent, "");
   DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child).Empty());
-  DALI_TEST_EQUALS(child.GetEffectiveLanguage(), "ko_KR", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(child), "ko_KR", TEST_LOCATION);
   DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
 
-  parent.SetLanguage("ko_KR");
+  DevelActor::SetLanguage(parent, "ko_KR");
   application.GetCore().SetDefaultLanguage("ja_JP");
   DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child) == "ko_KR");
-  DALI_TEST_EQUALS(child.GetEffectiveLanguage(), "ko_KR", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(child), "ko_KR", TEST_LOCATION);
   DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
 
-  parent.SetLanguage("");
+  DevelActor::SetLanguage(parent, "");
   DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child).Empty());
-  DALI_TEST_EQUALS(child.GetEffectiveLanguage(), "ja_JP", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(child), "ja_JP", TEST_LOCATION);
   application.GetCore().SetDefaultLanguage("ko_KR");
   DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child).Empty());
-  DALI_TEST_EQUALS(child.GetEffectiveLanguage(), "ko_KR", TEST_LOCATION);
+  DALI_TEST_EQUALS(DevelActor::GetEffectiveLanguage(child), "ko_KR", TEST_LOCATION);
   DALI_TEST_EQUALS(records.size(), 2u, TEST_LOCATION);
 
   END_TEST;
@@ -1626,17 +1626,17 @@ int UtcDaliDevelActorGetInheritedLanguageOffSceneP(void)
   Actor second = Actor::New();
   Actor parent = Actor::New();
   Actor child  = Actor::New();
-  first.SetLanguage("ja_JP");
-  second.SetLanguage("zh_CN");
+  DevelActor::SetLanguage(first, "ja_JP");
+  DevelActor::SetLanguage(second, "zh_CN");
   first.Add(parent);
   parent.Add(child);
   DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child) == "ja_JP");
-  child.SetLanguage("ko_KR");
+  DevelActor::SetLanguage(child, "ko_KR");
   DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child) == "ko_KR");
-  child.SetLanguage("");
+  DevelActor::SetLanguage(child, "");
 
   std::vector<LanguageRecord> records;
-  child.LanguageChangedSignal().Connect(&application, LanguageRecorder(records));
+  DevelActor::LanguageChangedSignal(child).Connect(&application, LanguageRecorder(records));
   parent.Unparent();
   DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child).Empty());
   DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
@@ -1661,13 +1661,13 @@ int UtcDaliDevelActorGetInheritedLanguageViewP(void)
   {
     Actor parent = Actor::New();
     parent.Add(child);
-    parent.SetLanguage("ja_JP");
+    DevelActor::SetLanguage(parent, "ja_JP");
     original = DevelActor::GetInheritedLanguage(child);
-    parent.SetLanguage("ja_JP");
+    DevelActor::SetLanguage(parent, "ja_JP");
     DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child) == "ja_JP");
     for(const char* language : {"ja-jp", "ja_JP.UTF-8", "not a language"})
     {
-      parent.SetLanguage(language);
+      DevelActor::SetLanguage(parent, language);
       DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(child) == language);
       DALI_TEST_CHECK(original == "ja_JP");
     }
@@ -1687,11 +1687,11 @@ int UtcDaliDevelActorGetInheritedLanguageWithoutCoreP(void)
   {
     TestApplication application;
     actor = Actor::New();
-    actor.SetLanguage("ja_JP");
+    DevelActor::SetLanguage(actor, "ja_JP");
     DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(actor) == "ja_JP");
   }
-  DALI_TEST_CHECK(actor.GetLanguage().Empty());
-  DALI_TEST_CHECK(actor.GetEffectiveLanguage().Empty());
+  DALI_TEST_CHECK(DevelActor::GetLanguage(actor).Empty());
+  DALI_TEST_CHECK(DevelActor::GetEffectiveLanguage(actor).Empty());
   DALI_TEST_CHECK(DevelActor::GetInheritedLanguage(actor).Empty());
 
   END_TEST;
