@@ -712,23 +712,6 @@ LayoutDirection::Type Actor::GetEffectiveLayoutDirection() const
   return GetImplementation(*this).GetEffectiveLayoutDirection();
 }
 
-void Actor::SetLanguage(Dali::StringView language)
-{
-  Internal::ConstString value;
-  value.SetString(language); // An empty language (INHERIT_LANGUAGE) becomes the empty ConstString
-  GetImplementation(*this).SetLanguage(value);
-}
-
-Dali::String Actor::GetLanguage() const
-{
-  return Integration::ToDaliString(GetImplementation(*this).GetLanguage().GetStringView());
-}
-
-Dali::String Actor::GetEffectiveLanguage() const
-{
-  return Integration::ToDaliString(GetImplementation(*this).GetEffectiveLanguage().GetStringView());
-}
-
 void Actor::SetOpacity(float opacity)
 {
   GetImplementation(*this).SetProperty(Actor::Property::OPACITY, opacity);
@@ -1008,11 +991,6 @@ Actor::OnSceneVisibilityChangedSignalType& Actor::OnSceneVisibilityChangedSignal
 Actor::LayoutDirectionChangedSignalType& Actor::LayoutDirectionChangedSignal()
 {
   return GetImplementation(*this).LayoutDirectionChangedSignal();
-}
-
-Actor::LanguageChangedSignalType& Actor::LanguageChangedSignal()
-{
-  return GetImplementation(*this).LanguageChangedSignal();
 }
 
 Actor::Actor(Internal::Actor* internal)

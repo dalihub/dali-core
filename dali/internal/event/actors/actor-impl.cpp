@@ -1440,7 +1440,7 @@ DevelActor::ChildOrderChangedSignalType& Actor::ChildOrderChangedSignal()
   return mParentImpl.ChildOrderChangedSignal();
 }
 
-Dali::Actor::LanguageChangedSignalType& Actor::LanguageChangedSignal()
+Dali::DevelActor::LanguageChangedSignalType& Actor::LanguageChangedSignal()
 {
   ActorLanguageTable* table = ActorLanguageTable::Get();
   if(DALI_UNLIKELY(!table))
@@ -1449,7 +1449,7 @@ Dali::Actor::LanguageChangedSignalType& Actor::LanguageChangedSignal()
     // never emitted, without a table entry or the signal bit, so that connecting and disconnecting stay safe.
     // It is allocated once and intentionally never deleted: a static object could already be destroyed when a
     // destructor uses it during static destruction at exit, because that order is not under our control.
-    static auto* const inertSignal = new Dali::Actor::LanguageChangedSignalType();
+    static auto* const inertSignal = new Dali::DevelActor::LanguageChangedSignalType();
     return *inertSignal;
   }
   mHasLanguageSignal = true;
