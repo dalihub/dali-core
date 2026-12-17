@@ -136,7 +136,12 @@ public:
    * @brief Connect to a shader.
    *
    * Return false if the UniformBlock cannot be connected to the shader.
-   * (e.g. Shader is invalid, or the UniformBlock has already been connected to given shader)
+   * (e.g. Shader is invalid, or another UniformBlock with the same name is already connected to the shader).
+   * A successful return value records the connection. Shader reflection determines whether
+   * the named block and its properties are used when the program is rendered.
+   * With strongConnection true the Shader retains this UniformBlock. With the default
+   * weak connection the caller must keep a UniformBlock handle alive. To change the
+   * connection mode, disconnect and then reconnect the block.
    *
    * @SINCE_2_4.14
    * @param[in] shader A shader to connect to. Multiple shaders can be connected.

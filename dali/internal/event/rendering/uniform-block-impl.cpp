@@ -48,7 +48,7 @@ bool UniformBlock::ConnectToShader(Shader* shader, bool strongConnection, bool p
 {
   if(shader != nullptr)
   {
-    if(mShaderContainer.find(shader) == mShaderContainer.end())
+    if(mShaderContainer.find(shader) == mShaderContainer.end() && !shader->HasUniformBlockName(mUniformBlockName))
     {
       mShaderContainer.insert({shader, strongConnection});
       if(!strongConnection)
@@ -60,6 +60,11 @@ bool UniformBlock::ConnectToShader(Shader* shader, bool strongConnection, bool p
     }
   }
   return false;
+}
+
+void UniformBlock::ForgetDestroyedShader(Shader* shader)
+{
+  mShaderContainer.erase(shader);
 }
 
 void UniformBlock::DisconnectFromShader(Shader* shader)
