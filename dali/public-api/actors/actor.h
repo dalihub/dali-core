@@ -269,6 +269,7 @@ struct Vector4;
  * | effectiveVisibilityChanged | @ref EffectiveVisibilityChangedSignal()     |
  * | onSceneVisibilityChanged   | @ref OnSceneVisibilityChangedSignal()       |
  * | layoutDirectionChanged     | @ref LayoutDirectionChangedSignal()         |
+ * | languageChanged            | @ref LanguageChangedSignal()                |
  * | interceptTouchEvent        | @ref InterceptTouchEventSignal()            |
  * | interceptWheelEvent        | @ref InterceptWheelEventSignal()            |
  *
@@ -890,6 +891,18 @@ public:
   using EffectiveVisibilityChangedSignalType = Signal<void(Actor, bool)>;                       ///< Signal type of EffectiveVisibilityChangedSignalType. @SINCE_2_3.22
   using OnSceneVisibilityChangedSignalType   = Signal<void(Actor, bool)>;                       ///< Called when the actor's on-scene visibility changes. @SINCE_2_5.44
   using LayoutDirectionChangedSignalType     = Signal<void(Actor, LayoutDirection::Type)>;      ///< Layout direction changes signal type. @SINCE_1_2.60
+  using LanguageChangedSignalType            = Signal<void(Actor, StringView)>;                 ///< Language changed signal type. @SINCE_3_0.6
+
+  /**
+   * @brief The language value that makes an actor follow the language of its parent.
+   *
+   * Pass this to SetLanguage() to clear the explicit language of the actor, as LayoutDirection::INHERIT
+   * does for SetLayoutDirection(). GetLanguage() returns this value when the actor has no explicit language.
+   * The value is an empty string, so SetLanguage("") has the same effect.
+   *
+   * @SINCE_3_0.6
+   */
+  static constexpr const char* INHERIT_LANGUAGE = "";
 
   // Creation
 
@@ -2271,6 +2284,56 @@ public:
   LayoutDirection::Type GetEffectiveLayoutDirection() const;
 
   /**
+   * @brief Sets the explicit language of the actor.
+   *
+   * The actor and its descendants use this language, except descendants that have their own explicit
+   * language and their subtrees. See GetEffectiveLanguage().
+   *
+   * The actor stores the language as given, without checking or interpreting it (e.g. "ko_KR"). Languages are
+   * compared as strings, so "ko_KR" and "ko_KR.UTF-8" are different values; use the form of the default language
+   * (see GetEffectiveLanguage()) so that the same language compares equal.
+   *
+   * @SINCE_3_0.6
+   * @param[in] language The language, or INHERIT_LANGUAGE to follow the parent again
+   * @pre The actor has been initialized.
+   * @note Setting the language does not change the layout direction.
+   *       Set the layout direction with SetLayoutDirection() when needed, and restore LayoutDirection::INHERIT
+   *       together with INHERIT_LANGUAGE.
+   * @note Setting the current default language (e.g. "fr_FR") keeps the effective language but makes it
+   *       explicit, so the actor no longer follows later changes of the default language. Use
+   *       INHERIT_LANGUAGE to keep following it.
+   * @see GetLanguage()
+   * @see GetEffectiveLanguage()
+   * @see LanguageChangedSignal()
+   */
+  void SetLanguage(Dali::StringView language);
+
+  /**
+   * @brief Gets the explicit language set on this actor.
+   *
+   * @SINCE_3_0.6
+   * @return The language set with SetLanguage(), or INHERIT_LANGUAGE (an empty string) if the actor follows its parent
+   * @pre The actor has been initialized.
+   * @note To get the language actually used, use GetEffectiveLanguage(). The relation is the same as between
+   *       GetLayoutDirection() and GetEffectiveLayoutDirection().
+   */
+  Dali::String GetLanguage() const;
+
+  /**
+   * @brief Gets the language used by this actor.
+   *
+   * This is the first explicit language found from this actor up through its ancestors, or the default
+   * language if there is none. Root layers and actors that are not on a scene follow the same rule.
+   * The default language (e.g. "ko_KR") is set by the platform; it is an empty string until it is set.
+   *
+   * @SINCE_3_0.6
+   * @return The effective language
+   * @pre The actor has been initialized.
+   * @see GetLanguage()
+   */
+  Dali::String GetEffectiveLanguage() const;
+
+  /**
    * @brief Sets the opacity of the actor.
    * @param[in] opacity The opacity, in the range [0, 1] (0 fully transparent, 1 fully opaque)
    * @note Equivalent to SetColorMultiplierAlpha(). Both set the alpha channel of the actor's color multiplier.
@@ -3098,6 +3161,26 @@ public: // Signals
    * @pre The Actor has been initialized.
    */
   LayoutDirectionChangedSignalType& LayoutDirectionChangedSignal();
+
+  /**
+   * @brief This signal is emitted when the effective language of this actor changes.
+   *
+   * A callback of the following type may be connected:
+   * @code
+   *   void YourCallbackName( Actor actor, StringView language );
+   * @endcode
+   * actor: The actor whose effective language has changed.
+   * language: The new effective language of the actor.
+   *
+   * It is emitted when SetLanguage(), adding to a parent or a default language change makes the effective
+   * language differ from the last notified one. It is not emitted on removal from a parent, nor for the first
+   * default language.
+   *
+   * @SINCE_3_0.6
+   * @return The signal to connect to
+   * @pre The Actor has been initialized.
+   */
+  LanguageChangedSignalType& LanguageChangedSignal();
 
 public: // Not intended for application developers
   /// @cond internal

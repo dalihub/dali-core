@@ -23,9 +23,9 @@
 #include <unordered_map>
 
 // INTERNAL INCLUDES
-#include <dali/devel-api/actors/actor-devel.h>
 #include <dali/internal/common/const-string.h>
 #include <dali/internal/event/actors/actor-declarations.h>
+#include <dali/public-api/actors/actor.h>
 
 namespace DALI_NAMESPACE
 {
@@ -107,7 +107,7 @@ public:
    * @param[in] actor The actor
    * @return The signal, which stays at the same address until the actor is destroyed
    */
-  Dali::DevelActor::LanguageChangedSignalType& LanguageChangedSignal(Actor& actor);
+  Dali::Actor::LanguageChangedSignalType& LanguageChangedSignal(Actor& actor);
 
   /**
    * @brief Gets the language last notified to an actor.
@@ -176,9 +176,9 @@ private:
 
   struct SignalEntry
   {
-    Dali::DevelActor::LanguageChangedSignalType changedSignal;        ///< The signal of the actor
-    ConstString                                 lastNotifiedLanguage; ///< The language last notified to the actor
-    bool                                        emitting{false};      ///< Whether a callback of the signal is running
+    Dali::Actor::LanguageChangedSignalType changedSignal;        ///< The signal of the actor
+    ConstString                            lastNotifiedLanguage; ///< The language last notified to the actor
+    bool                                   emitting{false};      ///< Whether a callback of the signal is running
   };
 
   /**

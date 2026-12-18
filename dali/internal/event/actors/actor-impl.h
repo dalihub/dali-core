@@ -1955,9 +1955,9 @@ public:
   }
 
   /**
-   * @copydoc Dali::DevelActor::LanguageChangedSignal()
+   * @copydoc Dali::Actor::LanguageChangedSignal()
    */
-  Dali::DevelActor::LanguageChangedSignalType& LanguageChangedSignal();
+  Dali::Actor::LanguageChangedSignalType& LanguageChangedSignal();
 
   /**
    * @copydoc DevelActor::OnRelayoutSignal()
@@ -2302,7 +2302,7 @@ public:
   /**
    * @brief Sets the explicit language of the actor.
    * @param[in] language The language; an empty string clears the explicit language
-   * @see Dali::DevelActor::SetLanguage()
+   * @see Dali::Actor::SetLanguage()
    */
   void SetLanguage(ConstString language);
 
@@ -2313,7 +2313,7 @@ public:
   ConstString GetLanguage() const;
 
   /**
-   * @copydoc Dali::DevelActor::GetEffectiveLanguage()
+   * @copydoc Dali::Actor::GetEffectiveLanguage()
    */
   ConstString GetEffectiveLanguage() const;
 

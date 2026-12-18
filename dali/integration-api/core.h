@@ -303,8 +303,8 @@ public:
    * @brief Sets the default language of the actors.
    *
    * Core stores the language as given and does not interpret it. Actors that have no explicit language on
-   * themselves or their ancestors use it as their effective language (see DevelActor::GetEffectiveLanguage()).
-   * When the language changes, DevelActor::LanguageChangedSignal() is emitted on each actor whose effective language
+   * themselves or their ancestors use it as their effective language (see Actor::GetEffectiveLanguage()).
+   * When the language changes, Actor::LanguageChangedSignal() is emitted on each actor whose effective language
    * differs from the value last notified to it. The first non-empty language received is stored without emission.
    * Multi-threading note: this method should be called from the main thread.
    * @param[in] language The default language, e.g. "ko_KR"
