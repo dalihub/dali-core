@@ -1706,3 +1706,468 @@ int UtcDaliDevelActorGetInheritedLanguageN(void)
 
   END_TEST;
 }
+
+namespace
+{
+struct DirectionRecord
+{
+  Actor                 actor;     ///< The actor whose LayoutDirectionChangedSignal was emitted
+  LayoutDirection::Type direction; ///< The direction passed to the callback
+};
+
+/**
+ * Functor that records the emissions of LayoutDirectionChangedSignal.
+ */
+struct DirectionRecorder
+{
+  explicit DirectionRecorder(std::vector<DirectionRecord>& records)
+  : mRecords(records)
+  {
+  }
+
+  void operator()(Actor changedActor, LayoutDirection::Type changedDirection)
+  {
+    mRecords.push_back({changedActor, changedDirection});
+  }
+
+  std::vector<DirectionRecord>& mRecords;
+};
+
+/**
+ * Creates a scene with a new surface, which the caller deletes.
+ */
+Dali::Integration::Scene CreateSceneWithSurface(TestRenderSurface*& surface)
+{
+  surface = new TestRenderSurface(Dali::PositionSize(0, 0, 480, 800));
+  Graphics::RenderTargetCreateInfo rtInfo{};
+  rtInfo.SetExtent({480u, 800u});
+  rtInfo.SetSurface(surface);
+  return Dali::Integration::Scene::New(rtInfo, Size(480.0f, 800.0f));
+}
+
+} // namespace
+
+int UtcDaliCoreSetDefaultLayoutDirectionP(void)
+{
+  TestApplication application;
+  tet_infoline("Testing that a root layer that inherits uses the default layout direction");
+
+  Layer rootLayer = application.GetScene().GetRootLayer();
+  Actor child     = Actor::New();
+  Actor fixed     = Actor::New();
+  Actor grandson  = Actor::New();
+  rootLayer.Add(child);
+  rootLayer.Add(fixed);
+  fixed.Add(grandson);
+  fixed.SetLayoutDirection(LayoutDirection::LEFT_TO_RIGHT);
+
+  // Before the default layout direction is set, the root layer inherits and uses LEFT_TO_RIGHT
+  DALI_TEST_EQUALS(rootLayer.GetLayoutDirection(), LayoutDirection::INHERIT, TEST_LOCATION);
+  DALI_TEST_EQUALS(rootLayer.GetEffectiveLayoutDirection(), LayoutDirection::LEFT_TO_RIGHT, TEST_LOCATION);
+
+  std::vector<DirectionRecord> records;
+  rootLayer.LayoutDirectionChangedSignal().Connect(&application, DirectionRecorder(records));
+  child.LayoutDirectionChangedSignal().Connect(&application, DirectionRecorder(records));
+  fixed.LayoutDirectionChangedSignal().Connect(&application, DirectionRecorder(records));
+  grandson.LayoutDirectionChangedSignal().Connect(&application, DirectionRecorder(records));
+
+  application.GetCore().SetDefaultLayoutDirection(LayoutDirection::RIGHT_TO_LEFT);
+
+  // The root layer still reads INHERIT, and passes the direction to the descendants that inherit
+  DALI_TEST_EQUALS(rootLayer.GetLayoutDirection(), LayoutDirection::INHERIT, TEST_LOCATION);
+  DALI_TEST_EQUALS(rootLayer.GetProperty<int>(Actor::Property::LAYOUT_DIRECTION), static_cast<int>(LayoutDirection::INHERIT), TEST_LOCATION);
+  DALI_TEST_EQUALS(rootLayer.GetEffectiveLayoutDirection(), LayoutDirection::RIGHT_TO_LEFT, TEST_LOCATION);
+  DALI_TEST_EQUALS(child.GetEffectiveLayoutDirection(), LayoutDirection::RIGHT_TO_LEFT, TEST_LOCATION);
+  DALI_TEST_EQUALS(fixed.GetEffectiveLayoutDirection(), LayoutDirection::LEFT_TO_RIGHT, TEST_LOCATION);
+  DALI_TEST_EQUALS(grandson.GetEffectiveLayoutDirection(), LayoutDirection::LEFT_TO_RIGHT, TEST_LOCATION);
+
+  DALI_TEST_EQUALS(records.size(), 2u, TEST_LOCATION);
+  DALI_TEST_EQUALS(records[0].actor, rootLayer, TEST_LOCATION);
+  DALI_TEST_EQUALS(records[0].direction, LayoutDirection::RIGHT_TO_LEFT, TEST_LOCATION);
+  DALI_TEST_EQUALS(records[1].actor, child, TEST_LOCATION);
+  DALI_TEST_EQUALS(records[1].direction, LayoutDirection::RIGHT_TO_LEFT, TEST_LOCATION);
+
+  // and follows the next change
+  records.clear();
+  application.GetCore().SetDefaultLayoutDirection(LayoutDirection::LEFT_TO_RIGHT);
+  DALI_TEST_EQUALS(rootLayer.GetLayoutDirection(), LayoutDirection::INHERIT, TEST_LOCATION);
+  DALI_TEST_EQUALS(rootLayer.GetEffectiveLayoutDirection(), LayoutDirection::LEFT_TO_RIGHT, TEST_LOCATION);
+  DALI_TEST_EQUALS(child.GetEffectiveLayoutDirection(), LayoutDirection::LEFT_TO_RIGHT, TEST_LOCATION);
+  DALI_TEST_EQUALS(records.size(), 2u, TEST_LOCATION);
+
+  // An actor added afterwards inherits the direction of the root layer
+  application.GetCore().SetDefaultLayoutDirection(LayoutDirection::RIGHT_TO_LEFT);
+  Actor added = Actor::New();
+  rootLayer.Add(added);
+  DALI_TEST_EQUALS(added.GetEffectiveLayoutDirection(), LayoutDirection::RIGHT_TO_LEFT, TEST_LOCATION);
+
+  END_TEST;
+}
+
+int UtcDaliCoreSetDefaultLayoutDirectionSameValueP(void)
+{
+  TestApplication application;
+  tet_infoline("Testing that setting the same default layout direction notifies nothing");
+
+  Layer rootLayer = application.GetScene().GetRootLayer();
+  Actor child     = Actor::New();
+  rootLayer.Add(child);
+
+  std::vector<DirectionRecord> records;
+  rootLayer.LayoutDirectionChangedSignal().Connect(&application, DirectionRecorder(records));
+  child.LayoutDirectionChangedSignal().Connect(&application, DirectionRecorder(records));
+
+  // LEFT_TO_RIGHT is the default layout direction before any is set
+  application.GetCore().SetDefaultLayoutDirection(LayoutDirection::LEFT_TO_RIGHT);
+  DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
+
+  application.GetCore().SetDefaultLayoutDirection(LayoutDirection::RIGHT_TO_LEFT);
+  DALI_TEST_EQUALS(records.size(), 2u, TEST_LOCATION);
+
+  records.clear();
+  application.GetCore().SetDefaultLayoutDirection(LayoutDirection::RIGHT_TO_LEFT);
+  DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
+  DALI_TEST_EQUALS(child.GetEffectiveLayoutDirection(), LayoutDirection::RIGHT_TO_LEFT, TEST_LOCATION);
+
+  END_TEST;
+}
+
+int UtcDaliCoreSetDefaultLayoutDirectionRootSetByApplicationP(void)
+{
+  TestApplication application;
+  tet_infoline("Testing that a root layer set to a direction keeps it when the default layout direction changes");
+
+  Layer rootLayer = application.GetScene().GetRootLayer();
+  Actor child     = Actor::New();
+  rootLayer.Add(child);
+
+  rootLayer.SetLayoutDirection(LayoutDirection::RIGHT_TO_LEFT);
+  DALI_TEST_EQUALS(child.GetEffectiveLayoutDirection(), LayoutDirection::RIGHT_TO_LEFT, TEST_LOCATION);
+
+  std::vector<DirectionRecord> records;
+  rootLayer.LayoutDirectionChangedSignal().Connect(&application, DirectionRecorder(records));
+  child.LayoutDirectionChangedSignal().Connect(&application, DirectionRecorder(records));
+
+  application.GetCore().SetDefaultLayoutDirection(LayoutDirection::RIGHT_TO_LEFT);
+  application.GetCore().SetDefaultLayoutDirection(LayoutDirection::LEFT_TO_RIGHT);
+  DALI_TEST_EQUALS(rootLayer.GetLayoutDirection(), LayoutDirection::RIGHT_TO_LEFT, TEST_LOCATION);
+  DALI_TEST_EQUALS(rootLayer.GetEffectiveLayoutDirection(), LayoutDirection::RIGHT_TO_LEFT, TEST_LOCATION);
+  DALI_TEST_EQUALS(child.GetEffectiveLayoutDirection(), LayoutDirection::RIGHT_TO_LEFT, TEST_LOCATION);
+  DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
+
+  // The direction the root layer uses while it inherits, set as a string, is kept as well
+  rootLayer.SetLayoutDirection(LayoutDirection::INHERIT);
+  DALI_TEST_EQUALS(rootLayer.GetEffectiveLayoutDirection(), LayoutDirection::LEFT_TO_RIGHT, TEST_LOCATION);
+  records.clear();
+  rootLayer.SetProperty(Actor::Property::LAYOUT_DIRECTION, "LEFT_TO_RIGHT");
+  DALI_TEST_EQUALS(rootLayer.GetLayoutDirection(), LayoutDirection::LEFT_TO_RIGHT, TEST_LOCATION);
+  application.GetCore().SetDefaultLayoutDirection(LayoutDirection::RIGHT_TO_LEFT);
+  DALI_TEST_EQUALS(rootLayer.GetLayoutDirection(), LayoutDirection::LEFT_TO_RIGHT, TEST_LOCATION);
+  DALI_TEST_EQUALS(child.GetEffectiveLayoutDirection(), LayoutDirection::LEFT_TO_RIGHT, TEST_LOCATION);
+  DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
+
+  END_TEST;
+}
+
+int UtcDaliCoreSetDefaultLayoutDirectionRootInheritP(void)
+{
+  TestApplication application;
+  tet_infoline("Testing that a root layer set back to INHERIT uses the default layout direction at once");
+
+  Layer rootLayer = application.GetScene().GetRootLayer();
+  Actor child     = Actor::New();
+  rootLayer.Add(child);
+
+  application.GetCore().SetDefaultLayoutDirection(LayoutDirection::RIGHT_TO_LEFT);
+  rootLayer.SetLayoutDirection(LayoutDirection::LEFT_TO_RIGHT);
+  DALI_TEST_EQUALS(child.GetEffectiveLayoutDirection(), LayoutDirection::LEFT_TO_RIGHT, TEST_LOCATION);
+
+  std::vector<DirectionRecord> records;
+  rootLayer.LayoutDirectionChangedSignal().Connect(&application, DirectionRecorder(records));
+  child.LayoutDirectionChangedSignal().Connect(&application, DirectionRecorder(records));
+
+  rootLayer.SetLayoutDirection(LayoutDirection::INHERIT);
+  DALI_TEST_EQUALS(rootLayer.GetLayoutDirection(), LayoutDirection::INHERIT, TEST_LOCATION);
+  DALI_TEST_EQUALS(rootLayer.GetEffectiveLayoutDirection(), LayoutDirection::RIGHT_TO_LEFT, TEST_LOCATION);
+  DALI_TEST_EQUALS(child.GetEffectiveLayoutDirection(), LayoutDirection::RIGHT_TO_LEFT, TEST_LOCATION);
+  DALI_TEST_EQUALS(records.size(), 2u, TEST_LOCATION);
+  DALI_TEST_EQUALS(records[0].actor, rootLayer, TEST_LOCATION);
+  DALI_TEST_EQUALS(records[0].direction, LayoutDirection::RIGHT_TO_LEFT, TEST_LOCATION);
+  DALI_TEST_EQUALS(records[1].actor, child, TEST_LOCATION);
+
+  // From then on the root layer follows the default layout direction
+  records.clear();
+  application.GetCore().SetDefaultLayoutDirection(LayoutDirection::LEFT_TO_RIGHT);
+  DALI_TEST_EQUALS(rootLayer.GetEffectiveLayoutDirection(), LayoutDirection::LEFT_TO_RIGHT, TEST_LOCATION);
+  DALI_TEST_EQUALS(child.GetEffectiveLayoutDirection(), LayoutDirection::LEFT_TO_RIGHT, TEST_LOCATION);
+  DALI_TEST_EQUALS(records.size(), 2u, TEST_LOCATION);
+
+  // INHERIT set again on a root layer that inherits changes nothing
+  records.clear();
+  rootLayer.SetProperty(Actor::Property::LAYOUT_DIRECTION, LayoutDirection::INHERIT);
+  DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
+
+  END_TEST;
+}
+
+int UtcDaliCoreSetDefaultLayoutDirectionLegacyPropertiesP(void)
+{
+  TestApplication application;
+  tet_infoline("Testing the legacy layout direction properties on a root layer with the default layout direction");
+
+  Layer rootLayer = application.GetScene().GetRootLayer();
+  Actor child     = Actor::New();
+  rootLayer.Add(child);
+
+  application.GetCore().SetDefaultLayoutDirection(LayoutDirection::RIGHT_TO_LEFT);
+  DALI_TEST_EQUALS(rootLayer.GetProperty<bool>(DevelActor::Property::INHERIT_LAYOUT_DIRECTION_LEGACY), true, TEST_LOCATION);
+  DALI_TEST_EQUALS(rootLayer.GetProperty<int>(DevelActor::Property::LAYOUT_DIRECTION_LEGACY), static_cast<int>(LayoutDirection::RIGHT_TO_LEFT), TEST_LOCATION);
+
+  // A direction set through the legacy property is kept
+  rootLayer.SetProperty(DevelActor::Property::LAYOUT_DIRECTION_LEGACY, LayoutDirection::LEFT_TO_RIGHT);
+  application.GetCore().SetDefaultLayoutDirection(LayoutDirection::LEFT_TO_RIGHT);
+  application.GetCore().SetDefaultLayoutDirection(LayoutDirection::RIGHT_TO_LEFT);
+  DALI_TEST_EQUALS(rootLayer.GetProperty<bool>(DevelActor::Property::INHERIT_LAYOUT_DIRECTION_LEGACY), false, TEST_LOCATION);
+  DALI_TEST_EQUALS(rootLayer.GetEffectiveLayoutDirection(), LayoutDirection::LEFT_TO_RIGHT, TEST_LOCATION);
+  DALI_TEST_EQUALS(child.GetEffectiveLayoutDirection(), LayoutDirection::LEFT_TO_RIGHT, TEST_LOCATION);
+
+  // The legacy inherit flag makes the root layer use the default layout direction at once
+  rootLayer.SetProperty(DevelActor::Property::INHERIT_LAYOUT_DIRECTION_LEGACY, true);
+  DALI_TEST_EQUALS(rootLayer.GetLayoutDirection(), LayoutDirection::INHERIT, TEST_LOCATION);
+  DALI_TEST_EQUALS(rootLayer.GetEffectiveLayoutDirection(), LayoutDirection::RIGHT_TO_LEFT, TEST_LOCATION);
+  DALI_TEST_EQUALS(child.GetEffectiveLayoutDirection(), LayoutDirection::RIGHT_TO_LEFT, TEST_LOCATION);
+
+  // Clearing the flag keeps the direction the root layer uses
+  rootLayer.SetProperty(DevelActor::Property::INHERIT_LAYOUT_DIRECTION_LEGACY, false);
+  application.GetCore().SetDefaultLayoutDirection(LayoutDirection::LEFT_TO_RIGHT);
+  DALI_TEST_EQUALS(rootLayer.GetLayoutDirection(), LayoutDirection::RIGHT_TO_LEFT, TEST_LOCATION);
+  DALI_TEST_EQUALS(child.GetEffectiveLayoutDirection(), LayoutDirection::RIGHT_TO_LEFT, TEST_LOCATION);
+
+  END_TEST;
+}
+
+int UtcDaliCoreSetDefaultLayoutDirectionNewSceneP(void)
+{
+  TestApplication application;
+  tet_infoline("Testing that the root layer of a scene created afterwards starts with the default layout direction");
+
+  application.GetCore().SetDefaultLayoutDirection(LayoutDirection::RIGHT_TO_LEFT);
+
+  TestRenderSurface*       surface = nullptr;
+  Dali::Integration::Scene scene   = CreateSceneWithSurface(surface);
+  DALI_TEST_CHECK(scene);
+
+  Layer rootLayer = scene.GetRootLayer();
+  DALI_TEST_EQUALS(rootLayer.GetLayoutDirection(), LayoutDirection::INHERIT, TEST_LOCATION);
+  DALI_TEST_EQUALS(rootLayer.GetEffectiveLayoutDirection(), LayoutDirection::RIGHT_TO_LEFT, TEST_LOCATION);
+
+  Actor child = Actor::New();
+  scene.Add(child);
+  DALI_TEST_EQUALS(child.GetEffectiveLayoutDirection(), LayoutDirection::RIGHT_TO_LEFT, TEST_LOCATION);
+
+  rootLayer.Reset();
+  child.Unparent();
+  scene.RemoveSceneObject();
+  scene.Discard();
+  scene.Reset();
+  application.SendNotification();
+  application.Render(0);
+
+  delete surface;
+  END_TEST;
+}
+
+int UtcDaliCoreSetDefaultLayoutDirectionMultipleScenesP(void)
+{
+  TestApplication application;
+  tet_infoline("Testing that each root layer keeps its direction or follows the default layout direction on its own");
+
+  TestRenderSurface*       surface     = nullptr;
+  Dali::Integration::Scene firstScene  = application.GetScene();
+  Dali::Integration::Scene secondScene = CreateSceneWithSurface(surface);
+  Layer                    firstRoot   = firstScene.GetRootLayer();
+  Layer                    secondRoot  = secondScene.GetRootLayer();
+
+  firstRoot.SetLayoutDirection(LayoutDirection::LEFT_TO_RIGHT);
+
+  application.GetCore().SetDefaultLayoutDirection(LayoutDirection::RIGHT_TO_LEFT);
+  DALI_TEST_EQUALS(firstRoot.GetEffectiveLayoutDirection(), LayoutDirection::LEFT_TO_RIGHT, TEST_LOCATION);
+  DALI_TEST_EQUALS(secondRoot.GetEffectiveLayoutDirection(), LayoutDirection::RIGHT_TO_LEFT, TEST_LOCATION);
+
+  // Setting one root layer back to INHERIT does not change the other
+  secondRoot.SetLayoutDirection(LayoutDirection::LEFT_TO_RIGHT);
+  firstRoot.SetLayoutDirection(LayoutDirection::INHERIT);
+  DALI_TEST_EQUALS(firstRoot.GetEffectiveLayoutDirection(), LayoutDirection::RIGHT_TO_LEFT, TEST_LOCATION);
+  DALI_TEST_EQUALS(secondRoot.GetEffectiveLayoutDirection(), LayoutDirection::LEFT_TO_RIGHT, TEST_LOCATION);
+
+  application.GetCore().SetDefaultLayoutDirection(LayoutDirection::LEFT_TO_RIGHT);
+  application.GetCore().SetDefaultLayoutDirection(LayoutDirection::RIGHT_TO_LEFT);
+  DALI_TEST_EQUALS(firstRoot.GetEffectiveLayoutDirection(), LayoutDirection::RIGHT_TO_LEFT, TEST_LOCATION);
+  DALI_TEST_EQUALS(secondRoot.GetEffectiveLayoutDirection(), LayoutDirection::LEFT_TO_RIGHT, TEST_LOCATION);
+
+  secondRoot.Reset();
+  secondScene.RemoveSceneObject();
+  secondScene.Discard();
+  secondScene.Reset();
+  application.SendNotification();
+  application.Render(0);
+
+  delete surface;
+  END_TEST;
+}
+
+int UtcDaliCoreSetDefaultLayoutDirectionSceneDiscardedP(void)
+{
+  TestApplication application;
+  tet_infoline("Testing that the root layer of a discarded scene does not follow the default layout direction");
+
+  TestRenderSurface*       surface = nullptr;
+  Dali::Integration::Scene scene   = CreateSceneWithSurface(surface);
+  Layer                    root    = scene.GetRootLayer();
+
+  application.SendNotification();
+  application.Render(0);
+
+  // The root layer lives on through its handle
+  scene.RemoveSceneObject();
+  scene.Discard();
+  scene.Reset();
+  application.SendNotification();
+  application.Render(0);
+
+  application.GetCore().SetDefaultLayoutDirection(LayoutDirection::RIGHT_TO_LEFT);
+  DALI_TEST_EQUALS(root.GetEffectiveLayoutDirection(), LayoutDirection::LEFT_TO_RIGHT, TEST_LOCATION);
+  DALI_TEST_EQUALS(application.GetScene().GetRootLayer().GetEffectiveLayoutDirection(), LayoutDirection::RIGHT_TO_LEFT, TEST_LOCATION);
+
+  root.Reset();
+  application.SendNotification();
+  application.Render(0);
+
+  delete surface;
+  END_TEST;
+}
+
+int UtcDaliCoreSetDefaultLayoutDirectionChangedInCallbackP(void)
+{
+  TestApplication application;
+  tet_infoline("Testing a default layout direction set again from a callback while the root layers are updated");
+
+  TestRenderSurface*       surface     = nullptr;
+  Dali::Integration::Scene secondScene = CreateSceneWithSurface(surface);
+  Layer                    firstRoot   = application.GetScene().GetRootLayer();
+  Layer                    secondRoot  = secondScene.GetRootLayer();
+
+  // The child is the last actor the first scene updates, so the first scene is done when the callback returns
+  Actor child = Actor::New();
+  firstRoot.Add(child);
+
+  bool changed  = false;
+  auto callback = [&](Actor, LayoutDirection::Type)
+  {
+    if(!changed)
+    {
+      changed = true;
+      application.GetCore().SetDefaultLayoutDirection(LayoutDirection::LEFT_TO_RIGHT);
+    }
+  };
+  child.LayoutDirectionChangedSignal().Connect(&application, callback);
+
+  application.GetCore().SetDefaultLayoutDirection(LayoutDirection::RIGHT_TO_LEFT);
+
+  // The direction set by the callback is not overwritten in the scene updated after it
+  DALI_TEST_CHECK(changed);
+  DALI_TEST_EQUALS(firstRoot.GetEffectiveLayoutDirection(), LayoutDirection::LEFT_TO_RIGHT, TEST_LOCATION);
+  DALI_TEST_EQUALS(child.GetEffectiveLayoutDirection(), LayoutDirection::LEFT_TO_RIGHT, TEST_LOCATION);
+  DALI_TEST_EQUALS(secondRoot.GetEffectiveLayoutDirection(), LayoutDirection::LEFT_TO_RIGHT, TEST_LOCATION);
+
+  // The default layout direction is the one the callback set
+  application.GetCore().SetDefaultLayoutDirection(LayoutDirection::LEFT_TO_RIGHT);
+  DALI_TEST_EQUALS(secondRoot.GetEffectiveLayoutDirection(), LayoutDirection::LEFT_TO_RIGHT, TEST_LOCATION);
+
+  secondRoot.Reset();
+  secondScene.RemoveSceneObject();
+  secondScene.Discard();
+  secondScene.Reset();
+  application.SendNotification();
+  application.Render(0);
+
+  delete surface;
+  END_TEST;
+}
+
+int UtcDaliCoreSetDefaultLayoutDirectionSceneChangedInCallbackP(void)
+{
+  TestApplication application;
+  tet_infoline("Testing scenes created and discarded from a callback while the root layers are updated");
+
+  TestRenderSurface*       discardedSurface = nullptr;
+  TestRenderSurface*       createdSurface   = nullptr;
+  Dali::Integration::Scene discardedScene   = CreateSceneWithSurface(discardedSurface);
+  Dali::Integration::Scene createdScene;
+
+  Layer firstRoot = application.GetScene().GetRootLayer();
+  Actor child     = Actor::New();
+  firstRoot.Add(child);
+
+  auto callback = [&](Actor, LayoutDirection::Type)
+  {
+    if(!createdScene)
+    {
+      createdScene = CreateSceneWithSurface(createdSurface);
+      discardedScene.RemoveSceneObject();
+      discardedScene.Discard();
+      discardedScene.Reset();
+    }
+  };
+  child.LayoutDirectionChangedSignal().Connect(&application, callback);
+
+  application.GetCore().SetDefaultLayoutDirection(LayoutDirection::RIGHT_TO_LEFT);
+
+  // The scene created by the callback starts with the new default layout direction
+  DALI_TEST_CHECK(createdScene);
+  DALI_TEST_CHECK(!discardedScene);
+  DALI_TEST_EQUALS(firstRoot.GetEffectiveLayoutDirection(), LayoutDirection::RIGHT_TO_LEFT, TEST_LOCATION);
+  DALI_TEST_EQUALS(createdScene.GetRootLayer().GetEffectiveLayoutDirection(), LayoutDirection::RIGHT_TO_LEFT, TEST_LOCATION);
+
+  application.GetCore().SetDefaultLayoutDirection(LayoutDirection::LEFT_TO_RIGHT);
+  DALI_TEST_EQUALS(createdScene.GetRootLayer().GetEffectiveLayoutDirection(), LayoutDirection::LEFT_TO_RIGHT, TEST_LOCATION);
+
+  createdScene.RemoveSceneObject();
+  createdScene.Discard();
+  createdScene.Reset();
+  application.SendNotification();
+  application.Render(0);
+
+  delete discardedSurface;
+  delete createdSurface;
+  END_TEST;
+}
+
+int UtcDaliCoreSetDefaultLayoutDirectionN(void)
+{
+  TestApplication application;
+  tet_infoline("Testing that a value that is not LEFT_TO_RIGHT or RIGHT_TO_LEFT is ignored as the default layout direction");
+
+  Layer rootLayer = application.GetScene().GetRootLayer();
+  Actor child     = Actor::New();
+  rootLayer.Add(child);
+  application.GetCore().SetDefaultLayoutDirection(LayoutDirection::RIGHT_TO_LEFT);
+
+  std::vector<DirectionRecord> records;
+  rootLayer.LayoutDirectionChangedSignal().Connect(&application, DirectionRecorder(records));
+  child.LayoutDirectionChangedSignal().Connect(&application, DirectionRecorder(records));
+
+  application.GetCore().SetDefaultLayoutDirection(LayoutDirection::INHERIT);
+  application.GetCore().SetDefaultLayoutDirection(static_cast<LayoutDirection::Type>(3));
+  DALI_TEST_EQUALS(records.size(), 0u, TEST_LOCATION);
+  DALI_TEST_EQUALS(rootLayer.GetLayoutDirection(), LayoutDirection::INHERIT, TEST_LOCATION);
+  DALI_TEST_EQUALS(rootLayer.GetEffectiveLayoutDirection(), LayoutDirection::RIGHT_TO_LEFT, TEST_LOCATION);
+  DALI_TEST_EQUALS(child.GetEffectiveLayoutDirection(), LayoutDirection::RIGHT_TO_LEFT, TEST_LOCATION);
+
+  // The default layout direction is still RIGHT_TO_LEFT
+  rootLayer.SetLayoutDirection(LayoutDirection::LEFT_TO_RIGHT);
+  rootLayer.SetLayoutDirection(LayoutDirection::INHERIT);
+  DALI_TEST_EQUALS(rootLayer.GetEffectiveLayoutDirection(), LayoutDirection::RIGHT_TO_LEFT, TEST_LOCATION);
+
+  END_TEST;
+}

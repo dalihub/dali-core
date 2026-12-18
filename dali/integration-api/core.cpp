@@ -84,6 +84,11 @@ void Core::SetDefaultLanguage(StringView language)
   mImpl->SetDefaultLanguage(language);
 }
 
+void Core::SetDefaultLayoutDirection(LayoutDirection::Type direction)
+{
+  mImpl->SetDefaultLayoutDirection(direction);
+}
+
 void Core::QueueEvent(const Event& event)
 {
   mImpl->QueueEvent(event);

@@ -2066,9 +2066,16 @@ void Actor::SetInheritLayoutDirectionEnabled(bool inherit)
   {
     mInheritLayoutDirection = inherit;
 
-    if(inherit && mParent)
+    if(inherit)
     {
-      mParentImpl.InheritLayoutDirectionRecursively(GetParent()->mLayoutDirection);
+      if(mParent)
+      {
+        mParentImpl.InheritLayoutDirectionRecursively(GetParent()->mLayoutDirection);
+      }
+      else
+      {
+        ApplyDefaultLayoutDirection();
+      }
     }
   }
 }
@@ -2076,6 +2083,18 @@ void Actor::SetInheritLayoutDirectionEnabled(bool inherit)
 bool Actor::IsInheritLayoutDirectionEnabled() const
 {
   return mInheritLayoutDirection;
+}
+
+void Actor::ApplyDefaultLayoutDirection()
+{
+  if(mIsRoot && mInheritLayoutDirection)
+  {
+    const ActorLanguageTable* table = ActorLanguageTable::Get();
+    if(table)
+    {
+      mParentImpl.InheritLayoutDirectionRecursively(table->GetDefaultLayoutDirection());
+    }
+  }
 }
 
 void Actor::SetLanguage(ConstString language)

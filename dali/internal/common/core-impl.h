@@ -161,6 +161,11 @@ public:
   void SetDefaultLanguage(Dali::StringView language);
 
   /**
+   * @copydoc Dali::Integration::Core::SetDefaultLayoutDirection()
+   */
+  void SetDefaultLayoutDirection(LayoutDirection::Type direction);
+
+  /**
    * @copydoc Dali::Integration::Core::QueueEvent(const Integration::Event&)
    */
   void QueueEvent(const Integration::Event& event);

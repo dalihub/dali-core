@@ -132,6 +132,12 @@ public:
   Dali::Layer GetRootLayer() const;
 
   /**
+   * @brief Sets the default layout direction on the root layer if the root layer inherits its layout direction.
+   * @see Dali::Integration::Core::SetDefaultLayoutDirection()
+   */
+  void ApplyDefaultLayoutDirection();
+
+  /**
    * @copydoc Dali::Integration::Scene::GetOverlayLayer
    */
   Dali::Layer GetOverlayLayer();

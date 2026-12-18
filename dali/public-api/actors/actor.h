@@ -792,6 +792,9 @@ public:
        * @note Set to LayoutDirection::INHERIT to inherit the direction from the parent. Getting this property returns
        *       the direction set on the actor and may be LayoutDirection::INHERIT; use GetEffectiveLayoutDirection()
        *       to get the resolved direction actually used for layout.
+       * @note A root layer has no parent. Set to LayoutDirection::INHERIT, which is its default, it uses the default
+       *       layout direction (e.g. that of the system language) and follows it when it changes. Set to
+       *       LayoutDirection::LEFT_TO_RIGHT or LayoutDirection::RIGHT_TO_LEFT, it keeps that direction.
        */
       LAYOUT_DIRECTION,
 
@@ -2257,6 +2260,7 @@ public:
    * @brief Sets the layout direction.
    * @param[in] layoutDirection The layout direction. Set to LayoutDirection::INHERIT to inherit from the parent.
    * @pre The actor has been initialized.
+   * @note A root layer set to LayoutDirection::INHERIT uses the default layout direction. See Actor::Property::LAYOUT_DIRECTION.
    * @see GetEffectiveLayoutDirection()
    * @see Actor::Property::LAYOUT_DIRECTION
    * @SINCE_2_5.30

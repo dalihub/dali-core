@@ -267,3 +267,29 @@ int UtcDaliInternalActorLanguageTableInheritedQueryP(void)
 
   END_TEST;
 }
+
+int UtcDaliInternalActorLanguageTableDefaultLayoutDirectionP(void)
+{
+  TestApplication application;
+  tet_infoline("Testing that the actor language table stores the default layout direction that Core sets");
+
+  Internal::ActorLanguageTable* table = Internal::ActorLanguageTable::Get();
+  DALI_TEST_CHECK(table != nullptr);
+  DALI_TEST_EQUALS(table->GetDefaultLayoutDirection(), LayoutDirection::LEFT_TO_RIGHT, TEST_LOCATION);
+
+  application.GetCore().SetDefaultLayoutDirection(LayoutDirection::RIGHT_TO_LEFT);
+  DALI_TEST_EQUALS(table->GetDefaultLayoutDirection(), LayoutDirection::RIGHT_TO_LEFT, TEST_LOCATION);
+
+  // A value that is not LEFT_TO_RIGHT or RIGHT_TO_LEFT is not stored
+  application.GetCore().SetDefaultLayoutDirection(LayoutDirection::INHERIT);
+  DALI_TEST_EQUALS(table->GetDefaultLayoutDirection(), LayoutDirection::RIGHT_TO_LEFT, TEST_LOCATION);
+
+  application.GetCore().SetDefaultLayoutDirection(LayoutDirection::LEFT_TO_RIGHT);
+  DALI_TEST_EQUALS(table->GetDefaultLayoutDirection(), LayoutDirection::LEFT_TO_RIGHT, TEST_LOCATION);
+
+  // No language entry is made for the root layers
+  DALI_TEST_EQUALS(table->GetExplicitLanguageCount(), 0u, TEST_LOCATION);
+  DALI_TEST_EQUALS(table->GetLanguageSignalCount(), 0u, TEST_LOCATION);
+
+  END_TEST;
+}
