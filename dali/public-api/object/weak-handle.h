@@ -185,12 +185,12 @@ public:
   /**
    * @copydoc Dali::WeakHandleBase::WeakHandleBase(WeakHandleBase&& rhs)
    */
-  WeakHandle(WeakHandle&& rhs) = default;
+  WeakHandle(WeakHandle&& rhs) noexcept = default;
 
   /**
    * @copydoc Dali::WeakHandleBase::operator=(WeakHandleBase&& rhs)
    */
-  WeakHandle& operator=(WeakHandle&& rhs) = default;
+  WeakHandle& operator=(WeakHandle&& rhs) noexcept = default;
 
   /**
    * @copydoc Dali::WeakHandleBase::operator==()
