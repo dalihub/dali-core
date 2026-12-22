@@ -27,9 +27,11 @@
 # In a git checkout the script also compares the working tree with an earlier
 # commit: the inline code, the values, the default arguments, the functions
 # without a body, the values of the enumerators, the layout of the classes and
-# the property indices of the headers, and the property registrations of the
-# source files. A difference fails the build, until a line of the baseline
-# that the earlier commit does not have accepts it.
+# the property indices of the headers, and the property registrations, the
+# enum strings and the names of the signals and the actions of the source
+# files, which are the .cpp files and the headers beside them. A difference
+# fails the build, until a line of the baseline that the earlier commit does
+# not have accepts it.
 # ABI_TYPE_DESIGN_CHECK_BASE names that commit, and the working tree is
 # compared with that commit itself, also when it is on another branch. When it
 # is empty, the commit is the one where the current branch left its upstream
@@ -37,12 +39,12 @@
 # reads again which commit that is: a branch that is named may have moved.
 #
 # ABI_TYPE_DESIGN_CHECK_FAIL_ON lists the comparison checks whose differences
-# fail the build, when those of the others are to be warnings only:
-# inline-change, default-arg-change, function-change, enum-value-change,
-# member-change, property-index-change, property-reg-change, all for every one
-# of them, or none. When it is empty, every one of them fails the build. When
-# it names a check, the build also fails when the commit to compare with
-# cannot be read, or its headers do not compile.
+# fail the build, when those of the others are to be warnings only: the names
+# that --list-checks of the script gives them, such as inline-change and
+# member-change, all for every one of them, or none. When it is empty, every
+# one of them fails the build. When it names a check, the build also fails
+# when the commit to compare with cannot be read, or its headers do not
+# compile.
 # Where there is no git checkout, as in a package build, nothing is compared
 # and the list has no effect.
 #
@@ -52,7 +54,7 @@ SET(ENABLE_ABI_TYPE_DESIGN_CHECK "AUTO" CACHE STRING "Check the public headers a
 SET_PROPERTY(CACHE ENABLE_ABI_TYPE_DESIGN_CHECK PROPERTY STRINGS AUTO ON OFF)
 SET(ABI_TYPE_DESIGN_CHECK_SCRIPT "" CACHE FILEPATH "check-abi-safe-type-design.py of dali-core; empty to find it in this repository, in the installed dali-core or in a dali-core source tree")
 SET(ABI_TYPE_DESIGN_CHECK_BASE "" CACHE STRING "Commit to compare the working tree with; empty for the commit where the branch left its upstream branch, or the previous commit")
-SET(ABI_TYPE_DESIGN_CHECK_FAIL_ON "" CACHE STRING "Comparison checks whose differences fail the build, those of the others being warnings: a list of inline-change, default-arg-change, function-change, enum-value-change, member-change, property-index-change and property-reg-change, or all, or none; empty for all")
+SET(ABI_TYPE_DESIGN_CHECK_FAIL_ON "" CACHE STRING "Comparison checks whose differences fail the build, those of the others being warnings: a list of the names that --list-checks of the script gives them, such as inline-change and member-change, or all, or none; empty for all")
 
 # dali_abi_type_design_check_stamp(<variable> <stamp file> <usage of the script>)
 #
@@ -93,7 +95,7 @@ ENDFUNCTION()
 # header, a header that one of them includes, the baseline or the script has
 # changed, a public header or the baseline was added or deleted, or pkg-config
 # gives other compiler flags for the packages below. In a git checkout it also
-# compares the property registrations again when a source file or the
+# compares what it reads in the source files again when a source file or the
 # baseline has changed, or a source file was added or deleted, and runs both
 # again when the commit to compare with is another one. A check that could
 # not compare with the earlier commit, or not all of it, runs again in every
@@ -359,14 +361,25 @@ FUNCTION(dali_abi_type_design_check target root)
     )
   ENDIF()
 
-  # The property registrations are in the source files. In a git checkout a
-  # step of its own compares them: it runs again when a source file has
-  # changed, and it does not read the headers. A script of an older dali-core
-  # does not have that check.
+  # Some comparison checks read the source files as text: the property
+  # registrations, the enum strings and the names of the signals and the
+  # actions. The source files are the .cpp files and the headers beside them:
+  # a header can have a table of enum strings too. In a git checkout a step
+  # of its own runs these checks: it runs again when a source file has
+  # changed, and it needs no clang-query. The script says which checks they
+  # are. A script of an older dali-core has one of them, or none.
+  SET(only_arguments "")
   SET(skip_arguments "")
   SET(source_stamp "")
   IF(EXISTS ${root}/.git)
-    IF(checks MATCHES "property-reg-change")
+    IF(usage MATCHES "--source-checks")
+      SET(only_arguments --source-checks only)
+      SET(skip_arguments --source-checks skip)
+    ELSEIF(checks MATCHES "property-reg-change")
+      SET(only_arguments --check property-reg-change)
+      SET(skip_arguments --skip-check property-reg-change)
+    ENDIF()
+    IF(only_arguments)
       SET(modules "")
       FOREACH(directory ${directories})
         GET_FILENAME_COMPONENT(module ${directory} DIRECTORY)
@@ -375,7 +388,7 @@ FUNCTION(dali_abi_type_design_check target root)
       LIST(REMOVE_DUPLICATES modules)
       SET(sources "")
       FOREACH(module ${modules})
-        FILE(GLOB_RECURSE found CONFIGURE_DEPENDS ${module}/*.cpp)
+        FILE(GLOB_RECURSE found CONFIGURE_DEPENDS ${module}/*.cpp ${module}/*.h ${module}/*.hpp ${module}/*.inl)
         LIST(APPEND sources ${found})
       ENDFOREACH()
       SET(sources_list ${CMAKE_CURRENT_BINARY_DIR}${CMAKE_FILES_DIRECTORY}/${target}.sources)
@@ -384,12 +397,11 @@ FUNCTION(dali_abi_type_design_check target root)
       dali_abi_type_design_check_stamp(source_stamp_arguments ${source_stamp} "${usage}")
       ADD_CUSTOM_COMMAND(
         OUTPUT ${source_stamp}
-        COMMAND ${Python3_EXECUTABLE} ${script} --repo ${root} --check property-reg-change ${base_arguments} ${fail_arguments} ${source_stamp_arguments}
+        COMMAND ${Python3_EXECUTABLE} ${script} --repo ${root} ${only_arguments} ${base_arguments} ${fail_arguments} ${source_stamp_arguments}
         DEPENDS ${script} ${options_file} ${base_file} ${baseline} ${sources_list} ${sources}
-        COMMENT "Comparing the property registrations with an earlier commit"
+        COMMENT "Comparing the registrations and the enum strings of the source files with an earlier commit"
         VERBATIM
       )
-      SET(skip_arguments --skip-check property-reg-change)
     ENDIF()
   ENDIF()
 

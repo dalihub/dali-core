@@ -24,8 +24,8 @@ the directory that was checked. The exit status is 0 when there is nothing to
 report, 1 for findings and 2 when the headers could not be read. A header that
 does not compile is an error, not a pass. `--list-checks` prints the checks and
 the rule each belongs to. The result ends with the rules that its findings
-belong to, and with the section of this document that a report of
-`function-change` or `enum-value-change` belongs to. What each check reports,
+belong to, and with the section of this document that a report of a check
+without a rule belongs to, such as `function-change`. What each check reports,
 and what it leaves to review, is described in
 [docs/abi-safe-type-design-checks.ko.md](../docs/abi-safe-type-design-checks.ko.md),
 in Korean for now. The check as a step of the build of dali-core, dali-adaptor
@@ -118,7 +118,22 @@ status 1, and fails the build. Each check is named here with the rule of
   Type and Accepted Values: the value of a property index, which is an
   enumerator of the `Property` struct of a class.
 - `property-reg-change`, for the same rule: a property registration in a
-  `.cpp` file.
+  source file.
+- `enum-string-change`, for the same rule: a string that a table in a source
+  file gives to a value of an enum. A property that takes the name of an
+  enumerator as a string looks the string up in such a table. The tables are
+  those that `DALI_ENUM_TO_STRING_TABLE_BEGIN` begins, and the arrays of
+  `Scripting::StringEnum`.
+- `signal-name-change`, for no rule but for the same reason as
+  `function-change`: the name that a source file registers a signal with. An
+  application connects to the signal by that string.
+- `action-name-change`, for no rule either: the name that a source file
+  registers an action with.
+
+The last four checks read the source files as text. The source files are the
+`.cpp` files and the headers of the directories that the `public-api` and
+`extension-api` directories are in, such as `dali/`: a table of enum strings
+can be in a header as well.
 
 ```
 dali/public-api/math/math-utils.h:149: [inline-change] the inline definition of IsPowerOfTwo [bool (unsigned int)] differs from origin/devel/master (60882a99)
@@ -126,6 +141,8 @@ dali/public-api/images/pixel-data.h:110: [default-arg-change] the default argume
 dali/public-api/math/vector2.h:45: [member-change] the member layout of Vector2 differs from origin/devel/master (60882a99): added: float z
 dali/public-api/actors/actor.h:375: [property-index-change] the property index Actor::Property::SIZE_WIDTH differs from origin/devel/master (60882a99): 10 became 11
 dali/internal/event/actors/actor-impl.cpp:92: [property-reg-change] the registration of property "size" differs from origin/devel/master (60882a99): VECTOR3 became VECTOR2
+dali/internal/event/actors/actor-impl.cpp:118: [enum-string-change] the enum string "OVERLAY_2D" of table DRAW_MODE of origin/devel/master (60882a99) is gone: removed or renamed
+dali/internal/event/actors/actor-impl.cpp:317: [signal-name-change] the signal "touched" of origin/devel/master (60882a99) is gone: removed, or registered under another name
 dali/public-api/math/math-utils.h:207: [inline-change] the inline definition of Lerp [float (float, float, float)] of origin/devel/master (60882a99) is gone: removed, renamed or given another signature
 dali/public-api/rendering/frame-buffer.h:169: [function-change] the function FrameBuffer::AttachColorTexture [void (Dali::Texture)] of origin/devel/master (60882a99) is gone: removed, renamed or given another signature
 dali/public-api/animation/animation.h:147: [enum-value-change] the value of enumerator Animation::EndAction::DISCARD differs from origin/devel/master (60882a99): 1 became 2
@@ -140,9 +157,18 @@ place, as `type-parameter-0-0`. `noexcept` and the `const` of a parameter that
 is passed by value are left out. The same function has the same signature
 however the header writes it.
 
-Comments and the layout of the source text are not compared. What the earlier
-commit does not have is not reported: a new function, value, default argument,
-enumerator, class, property index or registration.
+Comments and the layout of the source text are not compared. An inline
+definition, a value and a default member initializer are compared as the code
+they compile to, so these are not reported either: another name for a
+parameter, brackets around what the order of the operators groups in the same
+way, and the attributes `[[nodiscard]]`, `[[deprecated]]` and
+`[[maybe_unused]]`. A definition that has `decltype(auto)` in it is the
+exception: every change to its text is reported, because brackets around what
+it returns change the type that `decltype(auto)` stands for. A default
+argument of an inline function is reported as a `default-arg-change` alone.
+What the earlier commit does not have is not reported: a new function, value,
+default argument, enumerator, class, property index, registration, enum
+string, signal or action.
 
 The public headers of both are read. A `public-api` or `extension-api`
 directory that only the earlier commit has is compared too, so what it
@@ -177,6 +203,27 @@ such report for these:
 - A default argument of a function that is gone. The report is for the
   function.
 - A macro without a value, such as an include guard.
+- A property registration, a table of enum strings, a signal or an action
+  that moved to another source file, and a table under another name that has
+  the same strings with the same values.
+
+Each table of the earlier commit is compared with one table of the working
+tree, and no two of them with the same one: the table of the same name in the
+same file first, then one of that name in another file. So a table that is
+removed is reported although another file has a table of its name, and two
+tables that become one are reported as one table that is gone.
+
+The name of a signal or an action is read when it is a string in the
+registration, or a constant that the same file gives a string to. The string
+of a table entry that is written as a pair, `{NAME, value}`, is read in the
+same way. A name or a string that comes from another file is not compared.
+That is also so when its constant moved to another file, such as a header: the
+registration or the entry is not reported as gone, and another string for that
+constant is not seen. When a file gives several strings to constants of one
+name, the constant is the one of the namespace that is written in front of it,
+or else the one of the innermost namespace or block that the registration or
+the entry is in. When that does not tell which constant it is, the name or the
+string is not compared.
 
 Three changes to a function are reported although the function is still
 there:
@@ -260,8 +307,10 @@ The build passes the list to the script in a git checkout only, so
 `ABI_TYPE_DESIGN_CHECK_FAIL_ON` has no effect on a GBS build.
 
 The build runs the check again only when a public header, the baseline or the
-script has changed, and it compares the property registrations again when a
-`.cpp` file or the baseline has changed. A check that failed runs again in
+script has changed, and it runs the checks that read the source files again
+when a source file or the baseline has changed. Those checks need no
+clang-query: `--source-checks only` runs them alone, and `--source-checks
+skip` runs every check but them. A check that failed runs again in
 every build until it passes, and so does one that could not compare with the
 earlier commit, or not with all of it. A warning, of a check that `--fail-on`
 leaves out, is printed in the build that follows the change and not in the
@@ -271,7 +320,7 @@ runs the check again. So does a build for which the earlier commit is another
 one than for the build before it, as after a fetch, a rebase or a commit, or
 when a branch that `ABI_TYPE_DESIGN_CHECK_BASE` names has moved: in a git
 checkout every build reads again which commit it is. A public header, a
-directory of public headers, a `.cpp` file or the baseline that was added or
+directory of public headers, a source file or the baseline that was added or
 deleted makes its check run again as well, and so does a header that a public
 header includes, of this repository or of an installed package: the check
 lists the headers that it read, and every build asks the script whether one of

@@ -210,6 +210,151 @@ class DumpHeaderTest(unittest.TestCase):
         self.assertEqual("Mode::", checker.namespace_prefix({"/repo/x.h": [((10, 1), (30, 1), "Mode"), ((11, 1), (14, 1), "")]}, node))
 
 
+class DefinitionShapeTest(unittest.TestCase):
+    """What is left of the dump of a definition when the way it is written is taken out."""
+
+    DUMP = [
+        "CXXMethodDecl 0x10 </src/a.h:9:3, col:60> col:21 used Scaled 'int (int) const' implicit-inline",
+        "|-ParmVarDecl 0x20 <col:28, col:32> col:32 used factor 'int' cinit",
+        "| `-IntegerLiteral 0x21 <col:41> 'int' 1",
+        "|-CompoundStmt 0x30 <col:46, col:60>",
+        "| `-ReturnStmt 0x31 <col:48, col:58>",
+        "|   `-ParenExpr 0x32 <col:55, col:58> 'int'",
+        "|     `-BinaryOperator 0x33 <col:56, col:57> 'int' '*'",
+        "|       |-MemberExpr 0x34 <col:56> 'const int' lvalue ->mValue 0x99",
+        "|       `-DeclRefExpr 0x35 <col:57> 'int' lvalue ParmVar 0x20 'factor' 'int'",
+        "|-WarnUnusedResultAttr 0x40 <col:5> nodiscard \"\"",
+        "`-FullComment 0x50 <line:6:5, line:7:33>",
+        "  `-ParamCommandComment 0x51 <col:6, col:33> [in] explicitly Param=\"factor\" ParamIndex=0",
+        "",
+    ]
+
+    def test_lines_without_the_way_it_is_written(self):
+        self.assertEqual(
+            [
+                "0 CXXMethodDecl Scaled 'int (int) const' implicit-inline",
+                "1 ParmVarDecl #1 used 'int'",
+                "1 CompoundStmt",
+                "2 ReturnStmt",
+                "3 BinaryOperator 'int' '*'",
+                "4 MemberExpr 'const int' lvalue ->mValue",
+                "4 DeclRefExpr 'int' lvalue ParmVar #1 'int'",
+            ],
+            checker.shape_lines(self.DUMP),
+        )
+
+    def test_same_shape_for_other_names_places_and_brackets(self):
+        other = [
+            "CXXMethodDecl 0xa0 </src/b.h:30:3, line:33:3> line:30:7 Scaled 'int (int) const' implicit-inline",
+            "|-ParmVarDecl 0xb0 <col:14, col:18> col:18 used scale 'int'",
+            "`-CompoundStmt 0xc0 <line:31:3, line:33:3>",
+            "  `-ReturnStmt 0xc1 <line:32:5, col:19>",
+            "    `-BinaryOperator 0xc3 <col:12, col:19> 'int' '*'",
+            "      |-MemberExpr 0xc4 <col:12> 'const int' lvalue ->mValue 0x77",
+            "      `-DeclRefExpr 0xc5 <col:19> 'int' lvalue ParmVar 0xb0 'scale' 'int'",
+        ]
+        self.assertEqual(checker.definition_shape(self.DUMP), checker.definition_shape(other))
+
+    def test_another_shape_for_another_parameter_or_another_tree(self):
+        other = [line.replace("ParmVar 0x20 'factor'", "ParmVar 0x88 'factor'") for line in self.DUMP]
+        self.assertNotEqual(checker.definition_shape(self.DUMP), checker.definition_shape(other))
+        other = [line.replace("'*'", "'+'") for line in self.DUMP]
+        self.assertNotEqual(checker.definition_shape(self.DUMP), checker.definition_shape(other))
+
+    def test_default_argument_of_a_lambda_stays(self):
+        dump = [
+            "VarDecl 0x10 </src/a.h:3:1, col:40> col:6 add '(lambda at /src/a.h:3:12)' cinit",
+            "`-LambdaExpr 0x11 <col:12, col:40> '(lambda at /src/a.h:3:12)'",
+            "  `-CXXMethodDecl 0x12 <col:14, col:40> col:12 operator() 'int (int) const' inline",
+            "    `-ParmVarDecl 0x13 <col:15, col:27> col:19 used value 'int' cinit",
+            "      `-IntegerLiteral 0x14 <col:27> 'int' 9",
+        ]
+        self.assertEqual(
+            [
+                "0 VarDecl add '(lambda)' cinit",
+                "1 LambdaExpr '(lambda)'",
+                "2 CXXMethodDecl operator() 'int (int) const' inline",
+                "3 ParmVarDecl #1 used 'int' cinit",
+                "4 IntegerLiteral 'int' 9",
+            ],
+            checker.shape_lines(dump),
+        )
+
+    def test_names_of_the_parameters_are_given(self):
+        names = set()
+        checker.shape_lines(self.DUMP, names)
+        self.assertEqual({"factor"}, names)
+        unnamed = ["FunctionDecl 0x10 </src/a.h:3:1, col:20> col:5 Get 'int (int)'", "`-ParmVarDecl 0x20 <col:9> col:12 'int'"]
+        checker.shape_lines(unnamed, names)
+        self.assertEqual({"factor"}, names)
+
+
+class ReducedTextTest(unittest.TestCase):
+    """The tokens of a printed definition that are compared beside its shape."""
+
+    def test_brackets_parameter_names_and_warning_attributes_are_left_out(self):
+        self.assertEqual(
+            ("int", "Scaled", "int", "const", "{", "return", "mValue", "*", ";", "}"),
+            checker.reduced_text("[[nodiscard]] int Scaled(int factor) const { return (mValue * factor); }", {"factor"}, True),
+        )
+        self.assertEqual(
+            checker.reduced_text("int Get(int) { return 1; }", {"value"}, True),
+            checker.reduced_text(
+                '__attribute__((deprecated("")))  int Get(int value [[maybe_unused]]) __attribute__((warn_unused_result)) { return 1; }',
+                {"value"},
+                True,
+            ),
+        )
+
+    def test_other_attributes_stay(self):
+        self.assertIn("noinline", checker.reduced_text("__attribute__((noinline)) int Get() { return 1; }", set(), True))
+        self.assertIn("likely", checker.reduced_text("int Get() { if (mValue) [[likely]] return 1; return 0; }", set(), True))
+
+    def test_what_a_definition_names_stays(self):
+        names = {"value"}
+        for old, new in (
+            ("return Alpha::Of<int>(value);", "return Alpha::Of<long>(value);"),
+            ("return Alpha::Get(value);", "return Beta::Get(value);"),
+            ("return Run(value);", "return Base::Run(value);"),
+            ('return Find("a (b)");', 'return Find("a b");'),
+            ("return value == 1;", "return value >= 1;"),
+        ):
+            with self.subTest(new=new):
+                self.assertNotEqual(
+                    checker.reduced_text("int Get(int value) { %s }" % old, names, True),
+                    checker.reduced_text("int Get(int value) { %s }" % new, names, True),
+                )
+
+    def test_default_arguments_of_the_function_itself_are_left_out(self):
+        def reduced(text):
+            return checker.reduced_text(text, {"first", "second", "callback", "value"}, True)
+
+        self.assertEqual(
+            reduced("int Get(int first, Size second, Callback callback) { return first; }"),
+            reduced("int Get(int first = (1 + 2), Size second = {3, 4}, Callback callback = [](int value = 5) { return value; }) { return first; }"),
+        )
+        self.assertEqual(
+            reduced("bool operator()(int first) const noexcept(LIMIT == 1) { return first == 1; }"),
+            reduced("bool operator()(int first = 1) const noexcept(LIMIT == 1) { return first == 1; }"),
+        )
+        # Not those of a lambda in the body, and not an assignment.
+        self.assertNotEqual(
+            reduced("int Get() { auto add = [](int value = 1) { return value; }; return add(); }"),
+            reduced("int Get() { auto add = [](int value = 2) { return value; }; return add(); }"),
+        )
+        self.assertNotEqual(reduced("int Get(int first) { return (first = 1); }"), reduced("int Get(int first) { return (first = 2); }"))
+
+    def test_value_keeps_what_is_behind_its_equals_sign(self):
+        self.assertNotEqual(
+            checker.reduced_text("constexpr int COUNT = Twice(1)", set(), False),
+            checker.reduced_text("constexpr int COUNT = Twice(2)", set(), False),
+        )
+        self.assertEqual(
+            checker.reduced_text("constexpr int COUNT = 2", set(), False),
+            checker.reduced_text("constexpr int COUNT = (2)", set(), False),
+        )
+
+
 class ClangQueryLookupTest(unittest.TestCase):
     def fake_clang_query(self, name, version_output):
         directory = Path(tempfile.mkdtemp(prefix="abi-type-design-test-"))
@@ -863,6 +1008,7 @@ struct Example
 constexpr float TOLERANCE = 0.01f;
 inline int Twice(int value) { return TWICE(value); }
 inline int UseTemplate() { return Example().As<int>() + Example().As<long>(); }
+inline int Minus(int left, int right, int rest) { return left - right - rest; }
 """
 
 
@@ -916,6 +1062,101 @@ class InlineChangeTest(unittest.TestCase):
         self.edit("int Get() const { return mValue; }", "int Get() const\n  {\n    return   mValue; /* same */\n  }")
         self.edit("#define LIMIT 10", "#define LIMIT    10 // the limit")
         self.assertEqual([], self.warnings())
+
+    def test_renamed_parameter_is_not_a_change(self):
+        self.edit("int Scaled(int factor) const { return mValue * factor; }", "int Scaled(int scale) const { return mValue * scale; }")
+        self.edit("inline int Twice(int value) { return TWICE(value); }", "inline int Twice(int number) { return TWICE(number); }")
+        self.assertEqual([], self.warnings())
+
+    def test_renamed_parameter_with_its_doc_comment_is_not_a_change(self):
+        self.edit(
+            "  int Scaled(int factor) const { return mValue * factor; }",
+            "  /**\n   * @brief Scales the value.\n   * @param[in] scale The scale\n   */\n"
+            "  int Scaled(int scale) const { return mValue * scale; }",
+        )
+        self.assertEqual([], self.warnings())
+
+    def test_parameters_that_change_places_are_a_change(self):
+        self.edit("int Minus(int left, int right, int rest)", "int Minus(int right, int left, int rest)")
+        warnings = self.warnings()
+        self.assertEqual(1, len(warnings))
+        self.assertIn("the inline definition of Minus [int (int, int, int)] differs", warnings[0])
+
+    def test_parameter_that_another_name_stands_for_is_a_change(self):
+        self.edit("inline int Twice(int value) { return TWICE(value); }", "inline int Twice(int number) { return TWICE(LIMIT); }")
+        self.assertEqual(1, len(self.warnings()))
+
+    def test_brackets_around_an_expression_are_not_a_change(self):
+        self.edit("return mValue; }", "return (mValue); }")
+        self.edit("return left - right - rest; }", "return ((left - right) - (rest)); }")
+        self.edit("COUNT = 2;", "COUNT = (2);")
+        self.edit("TOLERANCE = 0.01f;", "TOLERANCE = (0.01f);")
+        self.edit("int mValue{0};", "int mValue{(0)};")
+        self.assertEqual([], self.warnings())
+
+    def test_brackets_that_change_the_order_are_a_change(self):
+        self.edit("return left - right - rest; }", "return left - (right - rest); }")
+        warnings = self.warnings()
+        self.assertEqual(1, len(warnings))
+        self.assertIn("the inline definition of Minus", warnings[0])
+
+    def test_brackets_that_decltype_auto_takes_its_type_from_are_a_change(self):
+        # 'return (t.x);' returns a reference where 'return t.x;' returns a value. In a template the tree has no type for it.
+        path = "module/public-api/deduced.h"
+        text = (
+            "template<typename T> decltype(auto) First(T& t) { return t.x; }\n"
+            "template<typename T> decltype(auto) Second(T& t) { return t.x; }\n"
+            "template<typename T> auto Third(T& t) { return t.x; }\n"
+        )
+        self.repository.header(path, text)
+        self.repository.commit("deduced")
+        self.repository.header(path, text.replace("First(T& t) { return t.x; }", "First(T& t) { return (t.x); }").replace("Third(T& t) { return t.x; }", "Third(T& t) { return (t.x); }"))
+        warnings = self.warnings("--check", "inline-change")
+        self.assertEqual(1, len(warnings), warnings)
+        self.assertIn("the inline definition of First ", warnings[0])
+
+    def test_attribute_that_asks_for_a_warning_is_not_a_change(self):
+        self.edit("  int Get() const {", "  [[nodiscard]] int Get() const {")
+        self.edit("  int Scaled(int factor) const {", '  [[deprecated("use Limited")]] int Scaled([[maybe_unused]] int factor) const {')
+        self.assertEqual([], self.warnings())
+
+    def test_another_thing_of_the_same_name_and_type_is_a_change(self):
+        # What the tree of a definition does not always say: the scope and the template arguments a name is written with.
+        path = "module/public-api/scopes.h"
+        text = (
+            "namespace Alpha { int Get(); template<typename T> int Of(); }\n"
+            "namespace Beta { int Get(); }\n"
+            "struct Base { virtual int Run() const; };\n"
+            "struct Caller : Base\n"
+            "{\n"
+            "  int Function(int value) const { return Alpha::Get() + value; }\n"
+            "  int Template(int value) const { return Alpha::Of<int>() + value; }\n"
+            "  int Virtual(int value) const { return Run() + value; }\n"
+            "  int Unchanged(int value) const { return Alpha::Of<int>() + Alpha::Get() + Run() + value; }\n"
+            "};\n"
+        )
+        self.repository.header(path, text)
+        self.repository.commit("scopes")
+        for old, new in (
+            ("Function(int value) const { return Alpha::Get()", "Function(int number) const { return Beta::Get()"),
+            ("Template(int value) const { return Alpha::Of<int>()", "Template(int number) const { return Alpha::Of<long>()"),
+            ("Virtual(int value) const { return Run()", "Virtual(int number) const { return Base::Run()"),
+            ("Unchanged(int value)", "Unchanged(int number)"),
+        ):
+            self.assertIn(old, text)
+            text = text.replace(old, new)
+        text = text.replace("+ value;", "+ number;")
+        self.repository.header(path, text)
+        warnings = self.warnings("--check", "inline-change")
+        self.assertEqual(3, len(warnings), warnings)
+        for name in ("Caller::Function", "Caller::Template", "Caller::Virtual"):
+            self.assertTrue(any("the inline definition of %s " % name in line for line in warnings), name)
+
+    def test_attribute_that_changes_the_code_is_a_change(self):
+        self.edit("inline int Twice(int value)", "__attribute__((noinline)) inline int Twice(int value)")
+        warnings = self.warnings()
+        self.assertEqual(1, len(warnings))
+        self.assertIn("the inline definition of Twice", warnings[0])
 
     def test_only_the_changed_overload_is_reported(self):
         self.edit("return mValue * factor; }", "return mValue * factor * 2; }")
@@ -1250,8 +1491,15 @@ class DefaultArgumentChangeTest(unittest.TestCase):
         self.assertTrue(any("Repeat [%s (%s, int)] for parameter times" % (first, first) in line for line in warnings))
         self.assertTrue(any("Example::As [%s (%s) const] for parameter fallback" % (first, first) in line for line in warnings))
 
-    def test_inline_function_gets_both_warnings(self):
+    def test_default_argument_of_an_inline_function_is_one_warning(self):
         self.edit("int Scaled(int factor = 1) const", "int Scaled(int factor = 2) const")
+        self.assertEqual(
+            ["[default-arg-change] the default argument of Example::Scaled [int (int) const] for parameter factor"],
+            self.warnings(),
+        )
+
+    def test_inline_function_with_another_body_gets_both_warnings(self):
+        self.edit("int Scaled(int factor = 1) const { return mValue * factor; }", "int Scaled(int factor = 2) const { return mValue + factor; }")
         self.assertEqual(
             [
                 "[default-arg-change] the default argument of Example::Scaled [int (int) const] for parameter factor",
@@ -1260,18 +1508,22 @@ class DefaultArgumentChangeTest(unittest.TestCase):
             self.warnings(),
         )
 
+    def test_renamed_lambda_parameter_is_not_a_change(self):
+        self.edit("[](int value = 9) { return value; }", "[](int other = 9) { return other; }")
+        self.assertEqual([], self.warnings())
+
     def test_lambda_parameter_is_not_a_parameter_of_the_function_around_it(self):
         self.edit("[](int value = 9)", "[](int value = 10)")
         self.assertEqual([], [line for line in self.warnings() if "default-arg-change" in line])
 
     def test_only_the_selected_checks_run(self):
-        self.edit("int Scaled(int factor = 1) const", "int Scaled(int factor = 2) const")
+        self.edit("int Scaled(int factor = 1) const { return mValue * factor; }", "int Scaled(int factor = 2) const { return mValue + factor; }")
         self.assertEqual(1, len(self.warnings("--check", "default-arg-change")))
         self.assertEqual(1, len(self.warnings("--check", "inline-change")))
         self.assertEqual([], self.warnings("--check", "owner-copy"))
 
     def test_summary_counts_both_kinds(self):
-        self.edit("int Scaled(int factor = 1) const", "int Scaled(int factor = 2) const")
+        self.edit("int Scaled(int factor = 1) const { return mValue * factor; }", "int Scaled(int factor = 2) const { return mValue + factor; }")
         self.edit("int count = 3", "int count = 4")
         status, output = self.repository.run("--no-baseline", "--base", "HEAD")
         self.assertEqual(checker.EXIT_OK, status)
@@ -2452,6 +2704,375 @@ class PropertyChangeTest(ChangeTestCase):
         self.assertEqual(1, output.count("A Registered Property Keeps Its Index, Type and Accepted Values"))
 
 
+STRING_SOURCE = """\
+#define DALI_ENUM_TO_STRING_TABLE_BEGIN(t) const StringEnum t##_TABLE[] = {
+#define DALI_SIGNAL_REGISTRATION(space, type, text, variable) SignalConnectorType variable##Connector(typeRegistration, text, &type::DoConnectSignal);
+static constexpr std::string_view SIGNAL_TOUCHED = "touched";
+const char* const ACTION_SHOW = "show";
+
+// DALI_ENUM_TO_STRING_WITH_SCOPE(DrawMode, COMMENT)
+DALI_ENUM_TO_STRING_TABLE_BEGIN(DRAW_MODE)
+  DALI_ENUM_TO_STRING_WITH_SCOPE(DrawMode, NORMAL)
+  DALI_ENUM_TO_STRING_WITH_SCOPE(DrawMode, OVERLAY_2D)
+DALI_ENUM_TO_STRING_TABLE_END(DRAW_MODE)
+
+const Scripting::StringEnum HintsTable[] = {
+  {"NONE", Shader::Hint::NONE},
+  {"OUTPUT_IS_TRANSPARENT", Shader::Hint::OUTPUT_IS_TRANSPARENT}};
+
+SignalConnectorType signalConnector1(mType, SIGNAL_TOUCHED.data(), &DoConnectSignal);
+SignalConnectorType signalConnector2(mType, "hovered", &DoConnectSignal);
+TypeAction a1(mType, std::string(ACTION_SHOW), &DoAction);
+DALI_SIGNAL_REGISTRATION(Module, Actor, "pressed", SIGNAL_PRESSED)
+DALI_ACTION_REGISTRATION(Module, Actor, "click", ACTION_CLICK)
+"""
+
+
+@unittest.skipUnless(shutil.which("git"), "git is not installed")
+class SourceStringChangeTest(ChangeTestCase):
+    """The warnings for the strings of the source files that an application names: enum strings, signals and actions."""
+
+    HEADER = PROPERTY_HEADER
+    SOURCE = "module/internal/actor-impl.cpp"
+    CHECKS = ("--check", "enum-string-change", "--check", "signal-name-change", "--check", "action-name-change")
+
+    def prepare(self):
+        self.repository.write(self.SOURCE, STRING_SOURCE)
+
+    def change(self, old, new):
+        self.edit(old, new, self.SOURCE)
+
+    def lines(self, *extra):
+        status, output = self.repository.run("--no-baseline", "--base", "HEAD", *(extra or self.CHECKS))
+        self.assertEqual(checker.EXIT_OK, status)
+        lines = [line.split(": warning: ", 1)[1] for line in output.splitlines() if ": warning: " in line]
+        return [re.sub(r"HEAD \([0-9a-f]+\)", "HEAD", line) for line in lines]
+
+    def test_unchanged_sources_have_no_warning(self):
+        self.assertEqual([], self.lines())
+
+    def test_removed_and_renamed_enum_strings_are_gone(self):
+        self.change("DALI_ENUM_TO_STRING_WITH_SCOPE(DrawMode, OVERLAY_2D)", "DALI_ENUM_TO_STRING_WITH_SCOPE(DrawMode, OVERLAY)")
+        self.change('  {"NONE", Shader::Hint::NONE},\n', "")
+        status, output = self.repository.run("--no-baseline", "--base", "HEAD", *self.CHECKS)
+        self.assertEqual(checker.EXIT_OK, status)
+        self.assertIn(
+            self.SOURCE + ':9: warning: [enum-string-change] the enum string "OVERLAY_2D" of table DRAW_MODE of HEAD (', output
+        )
+        self.assertIn("is gone: removed or renamed\n", output)
+        self.assertIn(self.SOURCE + ':13: warning: [enum-string-change] the enum string "NONE" of table HintsTable of HEAD (', output)
+        self.assertIn("2 enum string(s) differ from HEAD (", output)
+        self.assertIn("A Registered Property Keeps Its Index, Type and Accepted Values", output)
+        self.assertNotIn("header(s) checked", output)
+
+    def test_enum_string_for_another_value_differs(self):
+        self.change('{"NONE", Shader::Hint::NONE}', '{"NONE", Shader::Hint::MODIFIES_GEOMETRY}')
+        self.change("DALI_ENUM_TO_STRING_WITH_SCOPE(DrawMode, NORMAL)", "DALI_ENUM_TO_STRING_WITH_SCOPE(Mode, NORMAL)")
+        self.assertEqual(
+            [
+                '[enum-string-change] the enum string "NORMAL" of table DRAW_MODE differs from HEAD: '
+                "DrawMode::NORMAL became Mode::NORMAL",
+                '[enum-string-change] the enum string "NONE" of table HintsTable differs from HEAD: '
+                "Shader::Hint::NONE became Shader::Hint::MODIFIES_GEOMETRY",
+            ],
+            self.lines(),
+        )
+
+    def test_new_enum_strings_and_another_order_are_not_a_change(self):
+        self.change(
+            "  DALI_ENUM_TO_STRING_WITH_SCOPE(DrawMode, NORMAL)\n  DALI_ENUM_TO_STRING_WITH_SCOPE(DrawMode, OVERLAY_2D)\n",
+            "  DALI_ENUM_TO_STRING_WITH_SCOPE(DrawMode, STENCIL)\n  DALI_ENUM_TO_STRING_WITH_SCOPE(DrawMode, OVERLAY_2D)\n"
+            "  DALI_ENUM_TO_STRING_WITH_SCOPE(DrawMode, NORMAL)\n",
+        )
+        self.change('{"NONE", Shader::Hint::NONE},', '{"NONE", Shader::Hint::NONE},\n  {"FILE_CACHE", Shader::Hint::FILE_CACHE},')
+        self.assertEqual([], self.lines())
+
+    def test_enum_string_table_under_another_name_is_not_a_change(self):
+        self.change("(DRAW_MODE)", "(DRAW_MODES)")
+        self.change("HintsTable[]", "ShaderHints[]")
+        self.assertEqual([], self.lines())
+
+    def test_enum_string_table_that_is_gone_is_one_warning(self):
+        self.change(
+            "DALI_ENUM_TO_STRING_TABLE_BEGIN(DRAW_MODE)\n  DALI_ENUM_TO_STRING_WITH_SCOPE(DrawMode, NORMAL)\n"
+            "  DALI_ENUM_TO_STRING_WITH_SCOPE(DrawMode, OVERLAY_2D)\nDALI_ENUM_TO_STRING_TABLE_END(DRAW_MODE)\n",
+            "",
+        )
+        self.assertEqual(
+            ["[enum-string-change] the enum string table DRAW_MODE of HEAD is gone: removed or renamed"], self.lines()
+        )
+
+    def test_enum_string_table_moved_to_another_file_is_not_a_change(self):
+        table = (
+            "const Scripting::StringEnum HintsTable[] = {\n  {\"NONE\", Shader::Hint::NONE},\n"
+            "  {\"OUTPUT_IS_TRANSPARENT\", Shader::Hint::OUTPUT_IS_TRANSPARENT}};\n"
+        )
+        self.change(table, "")
+        self.repository.write("module/internal/shader-impl.cpp", table)
+        self.assertEqual([], self.lines())
+
+    def test_signal_under_another_name_is_gone(self):
+        self.change('SIGNAL_TOUCHED = "touched"', 'SIGNAL_TOUCHED = "touchEvent"')
+        self.change('"hovered"', '"hoverEvent"')
+        self.change('"pressed"', '"buttonPressed"')
+        status, output = self.repository.run("--no-baseline", "--base", "HEAD", *self.CHECKS)
+        self.assertEqual(checker.EXIT_OK, status)
+        self.assertIn(self.SOURCE + ':16: warning: [signal-name-change] the signal "touched" of HEAD (', output)
+        self.assertIn("is gone: removed, or registered under another name\n", output)
+        self.assertIn(self.SOURCE + ':17: warning: [signal-name-change] the signal "hovered" of HEAD (', output)
+        self.assertIn(self.SOURCE + ':19: warning: [signal-name-change] the signal "pressed" of HEAD (', output)
+        self.assertIn("3 signal name(s) differ from HEAD (", output)
+        self.assertIn("check each against the section below.", output)
+        self.assertRegex(output, r"\nSections, in \S*running-abi-safe-type-design-check\.md:\n  - Comparison With an Earlier Commit\n")
+
+    def test_action_under_another_name_is_gone(self):
+        self.change('ACTION_SHOW = "show"', 'ACTION_SHOW = "display"')
+        self.change('DALI_ACTION_REGISTRATION(Module, Actor, "click", ACTION_CLICK)\n', "")
+        self.assertEqual(
+            [
+                '[action-name-change] the action "show" of HEAD is gone: removed, or registered under another name',
+                '[action-name-change] the action "click" of HEAD is gone: removed, or registered under another name',
+            ],
+            self.lines(),
+        )
+
+    def test_another_way_to_register_the_same_name_is_not_a_change(self):
+        self.change("SignalConnectorType signalConnector1(mType, SIGNAL_TOUCHED.data(), &DoConnectSignal);", 'SignalConnectorType touched(gType, "touched", &Actor::Connect);')
+        self.change('SignalConnectorType signalConnector2(mType, "hovered", &DoConnectSignal);', 'DALI_SIGNAL_REGISTRATION(Module, Actor, "hovered", SIGNAL_HOVERED)')
+        self.change("TypeAction a1(mType, std::string(ACTION_SHOW), &DoAction);", "TypeAction showAction{mType, ACTION_SHOW, &DoAction};")
+        self.assertEqual([], self.lines())
+
+    def test_new_names_and_names_moved_to_another_file_are_not_a_change(self):
+        line = 'SignalConnectorType signalConnector2(mType, "hovered", &DoConnectSignal);\n'
+        self.change(line, 'TypeAction a2(mType, "hide", &DoAction);\n')
+        self.repository.write("module/internal/actor-signals.cpp", line)
+        self.assertEqual([], self.lines())
+
+    def test_call_with_a_string_does_not_stand_for_the_name(self):
+        # std::string("hello") is no constant named 'string' that the action of std::string(ACTION_SHOW) is named by.
+        call = 'std::string Greeting() { return std::string("hello"); }\n'
+        self.change("const char* const ACTION_SHOW", call + "const char* const ACTION_SHOW")
+        self.assertEqual([], self.lines())
+        self.repository.commit("with the call")
+        self.change('ACTION_SHOW = "show"', 'ACTION_SHOW = "display"')
+        self.assertEqual(
+            ['[action-name-change] the action "show" of HEAD is gone: removed, or registered under another name'],
+            self.lines(),
+        )
+
+    def test_constant_that_gets_its_string_through_a_type_is_compared(self):
+        lines = (
+            'const Dali::String SIGNAL_TAPPED = Dali::String("tapped");\n'
+            "SignalConnectorType signalConnector3(mType, SIGNAL_TAPPED, &DoConnectSignal);\n"
+        )
+        self.repository.write(self.SOURCE, STRING_SOURCE + lines)
+        self.repository.commit("through a type")
+        self.change('Dali::String("tapped")', 'Dali::String("renamed")')
+        self.assertEqual(
+            ['[signal-name-change] the signal "tapped" of HEAD is gone: removed, or registered under another name'],
+            self.lines(),
+        )
+
+    def test_enum_string_of_a_header_is_compared(self):
+        header = "module/internal/font-style.h"
+        self.repository.write(
+            header,
+            'const Scripting::StringEnum FONT_WEIGHT_TABLE[] = {\n  {"bold", FontWeight::BOLD},\n  {"light", FontWeight::LIGHT}};\n',
+        )
+        self.repository.commit("header")
+        self.edit('"bold"', '"heavy"', header)
+        status, output = self.repository.run("--no-baseline", "--base", "HEAD", "--source-checks", "only")
+        self.assertEqual(checker.EXIT_OK, status)
+        self.assertIn(
+            header + ':2: warning: [enum-string-change] the enum string "bold" of table FONT_WEIGHT_TABLE of HEAD (', output
+        )
+        self.assertNotIn("header(s) checked", output)
+
+    def test_enum_string_table_moved_to_a_header_is_not_a_change(self):
+        table = (
+            "const Scripting::StringEnum HintsTable[] = {\n  {\"NONE\", Shader::Hint::NONE},\n"
+            "  {\"OUTPUT_IS_TRANSPARENT\", Shader::Hint::OUTPUT_IS_TRANSPARENT}};\n"
+        )
+        self.change(table, "")
+        self.repository.write("module/internal/shader-hints.h", table)
+        self.assertEqual([], self.lines())
+        self.edit('"NONE"', '"NOTHING"', "module/internal/shader-hints.h")
+        self.assertEqual(
+            ['[enum-string-change] the enum string "NONE" of table HintsTable of HEAD is gone: removed or renamed'],
+            self.lines(),
+        )
+
+    def test_enum_string_of_the_enum_class_macro_is_compared(self):
+        self.repository.write(
+            self.SOURCE,
+            STRING_SOURCE + "DALI_ENUM_TO_STRING_TABLE_BEGIN(LOAD_POLICY)\n"
+            "  DALI_ENUM_CLASS_TO_STRING_WITH_SCOPE(Image::LoadPolicy, IMMEDIATE)\n"
+            "  DALI_ENUM_CLASS_TO_STRING_WITH_SCOPE(Image::LoadPolicy, ATTACHED)\n"
+            "DALI_ENUM_TO_STRING_TABLE_END(LOAD_POLICY)\n",
+        )
+        self.repository.commit("enum class")
+        self.change("  DALI_ENUM_CLASS_TO_STRING_WITH_SCOPE(Image::LoadPolicy, IMMEDIATE)\n", "")
+        self.assertEqual(
+            ['[enum-string-change] the enum string "IMMEDIATE" of table LOAD_POLICY of HEAD is gone: removed or renamed'],
+            self.lines(),
+        )
+
+    def test_enum_string_of_a_constant_is_compared(self):
+        self.repository.write(
+            self.SOURCE,
+            STRING_SOURCE + 'const char* TOKEN_IMAGE("image");\n'
+            "DALI_ENUM_TO_STRING_TABLE_BEGIN(SHADER_TYPE)\n"
+            "  {TOKEN_IMAGE, static_cast<int32_t>(ShaderType::IMAGE)},\n"
+            "DALI_ENUM_TO_STRING_TABLE_END(SHADER_TYPE)\n",
+        )
+        self.repository.commit("constant")
+        self.change('TOKEN_IMAGE("image")', 'TOKEN_IMAGE("picture")')
+        self.assertEqual(
+            ['[enum-string-change] the enum string "image" of table SHADER_TYPE of HEAD is gone: removed or renamed'],
+            self.lines(),
+        )
+        # The string of the constant is in another file now: it is not read there, so it is not compared.
+        self.change('const char* TOKEN_IMAGE("picture");\n', '#include "tokens.h"\n')
+        self.assertEqual([], self.lines())
+        self.change("{TOKEN_IMAGE, ", "{TOKEN_PICTURE, ")
+        self.assertEqual(
+            ['[enum-string-change] the enum string "image" of table SHADER_TYPE of HEAD is gone: removed or renamed'],
+            self.lines(),
+        )
+
+    def test_table_of_another_file_does_not_stand_for_one_that_is_gone(self):
+        # Two files have a table of the same name. The one that stays is the partner of its own, not of the one that is gone.
+        other = "module/internal/animated-impl.cpp"
+        table = (
+            "DALI_ENUM_TO_STRING_TABLE_BEGIN(DRAW_MODE)\n  DALI_ENUM_TO_STRING_WITH_SCOPE(DrawMode, NORMAL)\n"
+            "  DALI_ENUM_TO_STRING_WITH_SCOPE(DrawMode, OVERLAY_2D)\nDALI_ENUM_TO_STRING_TABLE_END(DRAW_MODE)\n"
+        )
+        self.repository.write(other, table)
+        self.repository.commit("two tables")
+        self.change(table, "")
+        gone = ["[enum-string-change] the enum string table DRAW_MODE of HEAD is gone: removed or renamed"]
+        self.assertEqual(gone, self.lines())
+        self.repository.write(other, "// A comment.\n" + table)
+        self.assertEqual(gone, self.lines())
+
+    def test_string_that_one_of_two_tables_of_a_file_has_no_more_is_gone(self):
+        tables = (
+            'namespace First {\nconst StringEnum MODE_TABLE[] = {{"ON", 1}, {"OFF", 0}};\n}\n'
+            'namespace Second {\nconst StringEnum MODE_TABLE[] = {{"ON", 1}, {"OFF", 0}, {"AUTO", 2}};\n}\n'
+        )
+        self.repository.write(self.SOURCE, STRING_SOURCE + tables)
+        self.repository.commit("two tables of one name")
+        self.change('{"ON", 1}, {"OFF", 0}, {"AUTO", 2}', '{"ON", 1}, {"AUTO", 2}')
+        self.assertEqual(
+            ['[enum-string-change] the enum string "OFF" of table MODE_TABLE of HEAD is gone: removed or renamed'],
+            self.lines(),
+        )
+
+    def test_two_tables_that_become_one_are_one_table_gone(self):
+        other = "module/internal/animated-impl.cpp"
+        table = 'const Scripting::StringEnum WrapTable[] = {{"REPEAT", Wrap::REPEAT}};\n'
+        self.repository.write(self.SOURCE, STRING_SOURCE + table)
+        self.repository.write(other, table)
+        self.repository.commit("two tables")
+        self.change(table, "")
+        self.repository.write(other, "")
+        self.repository.write("module/internal/wrap-table.h", table)
+        self.assertEqual(
+            ["[enum-string-change] the enum string table WrapTable of HEAD is gone: removed or renamed"], self.lines()
+        )
+
+    def test_name_of_a_constant_of_one_namespace_is_compared_apart_from_another(self):
+        self.repository.write(
+            self.SOURCE,
+            STRING_SOURCE + 'namespace A\n{\nconst char* const NAME = "first";\nTypeAction a(mType, NAME, &DoAction);\n}\n'
+            'namespace B\n{\nconst char* const NAME = "second";\nTypeAction b(mType, NAME, &DoAction);\n}\n',
+        )
+        self.repository.commit("two namespaces")
+        self.change('NAME = "second"', 'NAME = "new"')
+        self.assertEqual(
+            ['[action-name-change] the action "second" of HEAD is gone: removed, or registered under another name'],
+            self.lines(),
+        )
+        self.change('NAME = "new"', 'NAME = "second"')
+        self.change('NAME = "first"', 'NAME = "new"')
+        self.assertEqual(
+            ['[action-name-change] the action "first" of HEAD is gone: removed, or registered under another name'],
+            self.lines(),
+        )
+
+    def test_name_whose_constant_moved_to_another_file_is_not_compared(self):
+        constant = 'static constexpr std::string_view SIGNAL_TOUCHED = "touched";\n'
+        self.change(constant, '#include "actor-names.h"\n')
+        self.repository.write("module/internal/actor-names.h", constant)
+        self.assertEqual([], self.lines())
+
+    def test_name_given_by_another_constant_of_another_file_is_gone(self):
+        self.change("SIGNAL_TOUCHED.data()", "SIGNAL_OF_A_HEADER.data()")
+        self.assertEqual(
+            ['[signal-name-change] the signal "touched" of HEAD is gone: removed, or registered under another name'],
+            self.lines(),
+        )
+
+    def test_signal_and_action_of_one_name_are_told_apart(self):
+        self.change('SignalConnectorType signalConnector2(mType, "hovered", &DoConnectSignal);', 'TypeAction a2(mType, "hovered", &DoAction);')
+        self.assertEqual(
+            ['[signal-name-change] the signal "hovered" of HEAD is gone: removed, or registered under another name'],
+            self.lines(),
+        )
+
+    def test_summary_counts_each_kind(self):
+        self.change("DALI_ENUM_TO_STRING_WITH_SCOPE(DrawMode, OVERLAY_2D)", "DALI_ENUM_TO_STRING_WITH_SCOPE(DrawMode, OVERLAY)")
+        self.change('"hovered"', '"hoverEvent"')
+        self.change('ACTION_SHOW = "show"', 'ACTION_SHOW = "display"')
+        status, output = self.repository.run("--no-baseline", "--base", "HEAD", *self.CHECKS)
+        self.assertEqual(checker.EXIT_OK, status)
+        self.assertIn("1 enum string(s), 1 signal name(s) and 1 action name(s) differ from HEAD (", output)
+        self.assertIn("check each against the rule and the section below.", output)
+
+    def test_source_checks_run_alone_without_reading_the_headers(self):
+        self.change('"hovered"', '"hoverEvent"')
+        self.edit("      SIZE,\n", "      SIZE,\n      SCALE,\n")
+        status, output = self.repository.run(
+            "--no-baseline", "--base", "HEAD", "--source-checks", "only", "--clang-query", "/no/such/clang-query"
+        )
+        self.assertEqual(checker.EXIT_OK, status)
+        self.assertIn('[signal-name-change] the signal "hovered"', output)
+        self.assertNotIn("[property-index-change]", output)
+        self.assertNotIn("header(s) checked", output)
+
+    @unittest.skipIf(CLANG_QUERY is None, "clang-query is not installed")
+    def test_source_checks_are_left_to_a_step_of_their_own(self):
+        self.change('"hovered"', '"hoverEvent"')
+        self.edit("      SIZE,\n", "      SIZE,\n      SCALE,\n")
+        status, output = self.repository.run("--no-baseline", "--base", "HEAD", "--source-checks", "skip")
+        self.assertEqual(checker.EXIT_OK, status)
+        self.assertNotIn("[signal-name-change]", output)
+        self.assertIn("[property-index-change]", output)
+
+    def test_only_the_selected_checks_run(self):
+        self.change('"hovered"', '"hoverEvent"')
+        self.change('ACTION_SHOW = "show"', 'ACTION_SHOW = "display"')
+        self.assertEqual(1, len(self.lines("--check", "signal-name-change")))
+        self.assertEqual(1, len(self.lines("--check", "action-name-change")))
+        self.assertEqual([], self.lines("--check", "enum-string-change"))
+        self.assertEqual([], self.lines("--check", "property-reg-change"))
+
+    def test_baseline_line_with_a_reason_accepts_the_change(self):
+        self.change("DALI_ENUM_TO_STRING_WITH_SCOPE(DrawMode, OVERLAY_2D)", "DALI_ENUM_TO_STRING_WITH_SCOPE(DrawMode, OVERLAY)")
+        self.change('"hovered"', '"hoverEvent"')
+        status, output = self.repository.run_as_built("--base", "HEAD", *self.CHECKS)
+        self.assertEqual(checker.EXIT_FINDINGS, status)
+        self.assertIn("2 of them fail the check.", output)
+        self.repository.write(
+            "scripts/abi-safe-type-design-baseline.txt",
+            "enum-string-change %s DRAW_MODE::OVERLAY_2D  # renamed before the first release\n"
+            "signal-name-change %s hovered  # renamed before the first release\n" % (self.SOURCE, self.SOURCE),
+        )
+        status, output = self.repository.run_as_built("--base", "HEAD", *self.CHECKS)
+        self.assertEqual(checker.EXIT_OK, status, output)
+        self.assertIn("2 difference(s) from HEAD (", output)
+
+
 GONE_HEADER = """
 #ifndef MODULE_EXAMPLE_H
 #define MODULE_EXAMPLE_H
@@ -3628,6 +4249,210 @@ class PropertyRegistrationTextTest(unittest.TestCase):
                 ("a.cpp", 5, "AnimatablePropertyRegistration", "second", ("registered", '"second"', "Index::SECOND", "Property::FLOAT")),
             ],
             [tuple(entry) for entry in found],
+        )
+
+    def test_enum_strings_are_read_with_their_table_and_value(self):
+        text = (
+            "#define DALI_ENUM_TO_STRING(s) {#s, s},\n"
+            "// DALI_ENUM_TO_STRING_TABLE_BEGIN(COMMENT)\n"
+            "DALI_ENUM_TO_STRING_TABLE_BEGIN_WITH_TYPE(Dali::Scripting::StringEnum, FIT)\n"
+            "  DALI_ENUM_TO_STRING(Fit::  COVER)\n"
+            "  DALI_ENUM_TO_STRING_WITH_SCOPE(Dali::Fit, CONTAIN)\n"
+            "DALI_ENUM_TO_STRING_TABLE_END(FIT)\n"
+            "DALI_ENUM_TO_STRING_WITH_SCOPE(Fit, OUTSIDE)\n"
+            'static const StringEnum NAMES[2] {{"first", 1}, {"se\\"cond", Make(2, 3)}};\n'
+            "DALI_ENUM_TO_STRING_TABLE_BEGIN(POLICY)\n"
+            "  DALI_ENUM_CLASS_TO_STRING_WITH_SCOPE(Dali::Policy, IMMEDIATE)\n"
+            "DALI_ENUM_TO_STRING_TABLE_END(POLICY)\n"
+        )
+        self.assertEqual(
+            [
+                ("a.cpp", 4, "FIT", "Fit:: COVER", "Fit:: COVER", None),
+                ("a.cpp", 5, "FIT", "CONTAIN", "Dali::Fit::CONTAIN", None),
+                ("a.cpp", 8, "NAMES", "first", "1", None),
+                ("a.cpp", 8, "NAMES", 'se\\"cond', "Make(2, 3)", None),
+                ("a.cpp", 10, "POLICY", "IMMEDIATE", "Dali::Policy::IMMEDIATE", None),
+            ],
+            [tuple(entry) for entry in checker.enum_strings("a.cpp", text)],
+        )
+
+    def test_every_macro_of_the_enum_helper_is_read(self):
+        # The macros that write a table of enum strings are those of this header: one that is added to it is read too.
+        header = SCRIPT.parent.parent / "dali" / "devel-api" / "scripting" / "enum-helper.h"
+        macros = re.findall(r"^#define (DALI_ENUM\w*)\(([^)]*)\)", header.read_text(), re.M)
+        self.assertIn("DALI_ENUM_CLASS_TO_STRING_WITH_SCOPE", [name for name, _ in macros])
+        for name, parameters in macros:
+            count = len(parameters.split(","))
+            call = "%s(%s)" % (name, ", ".join(["Scope", "NAME"][-count:]))
+            if "_TABLE_END" in name:
+                self.assertTrue(checker.ENUM_TABLE_END.match(name), name)
+                continue
+            if "_TABLE_BEGIN" in name:
+                text = call + "\n  DALI_ENUM_TO_STRING(FIRST)\nDALI_ENUM_TO_STRING_TABLE_END(NAME)\n"
+                expected = ("a.cpp", 2, "NAME", "FIRST", "FIRST", None)
+            else:
+                text = "DALI_ENUM_TO_STRING_TABLE_BEGIN(TABLE)\n  " + call + "\nDALI_ENUM_TO_STRING_TABLE_END(TABLE)\n"
+                expected = ("a.cpp", 2, "TABLE", "NAME", "Scope::NAME" if count > 1 else "NAME", None)
+            self.assertEqual([expected], [tuple(entry) for entry in checker.enum_strings("a.cpp", text)], name)
+
+    def test_enum_string_of_a_pair_is_read_through_a_constant(self):
+        text = (
+            'const char* TOKEN_IMAGE("image");\n'
+            'const std::string_view TOKEN_TEXT = "text";\n'
+            "DALI_ENUM_TO_STRING_TABLE_BEGIN(SHADER_TYPE)\n"
+            "  {TOKEN_IMAGE,    static_cast<int32_t>(ShaderType::IMAGE)},\n"
+            "  {Names::TOKEN_TEXT.data(), static_cast<int32_t>(ShaderType::TEXT)},\n"
+            "  {TOKEN_OF_A_HEADER, static_cast<int32_t>(ShaderType::COLOR)},\n"
+            '  {"custom", static_cast<int32_t>(ShaderType::CUSTOM)},\n'
+            "DALI_ENUM_TO_STRING_TABLE_END(SHADER_TYPE)\n"
+        )
+        self.assertEqual(
+            [
+                ("a.cpp", 4, "SHADER_TYPE", "image", "static_cast<int32_t>(ShaderType::IMAGE)", "TOKEN_IMAGE"),
+                ("a.cpp", 5, "SHADER_TYPE", "text", "static_cast<int32_t>(ShaderType::TEXT)", "TOKEN_TEXT"),
+                # One whose constant is of another file has no string, and says which constant it is.
+                ("a.cpp", 6, "SHADER_TYPE", None, "static_cast<int32_t>(ShaderType::COLOR)", "TOKEN_OF_A_HEADER"),
+                ("a.cpp", 7, "SHADER_TYPE", "custom", "static_cast<int32_t>(ShaderType::CUSTOM)", None),
+            ],
+            [tuple(entry) for entry in checker.enum_strings("a.cpp", text)],
+        )
+
+    def test_tables_of_one_name_are_read_apart(self):
+        text = (
+            "namespace First {\n"
+            'const StringEnum MODE_TABLE[] = {{"ON", 1}, {"OFF", 0}};\n'
+            "}\n"
+            "namespace Second {\n"
+            'const StringEnum MODE_TABLE[] = {{"ON", 1}};\n'
+            "}\n"
+        )
+        self.assertEqual(
+            [["ON", "OFF"], ["ON"]],
+            [[entry.name for entry in table] for table in checker.enum_tables("a.cpp", text)],
+        )
+
+    def test_signals_and_actions_are_read_with_the_string_of_their_name(self):
+        text = (
+            "#define DALI_SIGNAL_REGISTRATION(space, type, text, variable) Dali::SignalConnectorType variable(text);\n"
+            'const char* SIGNAL_TILTED = "tilted";\n'
+            'Dali::String SIGNAL_FINISHED("finished");\n'
+            "SignalConnectorType::SignalConnectorType(TypeRegistration& typeRegistration, std::string name, Function function)\n"
+            "Dali::SignalConnectorType connector1(typeRegistration, Dali::String(SIGNAL_TILTED), DoConnectSignal);\n"
+            "SignalConnectorType connector2(typeRegistration,\n"
+            "                              SIGNAL_FINISHED.c_str(), &DoConnectSignal); // \"comment\"\n"
+            "SignalConnectorType connector3(typeRegistration, SIGNAL_OF_A_HEADER, &DoConnectSignal);\n"
+            'TypeAction action1(typeRegistration, "show", &DoAction);\n'
+            'DALI_ACTION_REGISTRATION_FULL(Dali::Ui, View, Dali::Ui::Internal, ViewImpl, "activate", ACTION_ACTIVATE)\n'
+            'DALI_SIGNAL_REGISTRATION(Ui, View, "focused", SIGNAL_FOCUSED)\n'
+            'DALI_LOG_INFO("TypeAction received: %s", name);\n'
+        )
+        found = checker.name_registrations("a.cpp", text)
+        self.assertEqual(
+            [
+                ("a.cpp", 5, "signal", "tilted"),
+                ("a.cpp", 6, "signal", "finished"),
+                ("a.cpp", 9, "action", "show"),
+                ("a.cpp", 10, "action", "activate"),
+                ("a.cpp", 11, "signal", "focused"),
+            ],
+            [tuple(entry)[:4] for entry in found if entry.name is not None],
+        )
+        # One that names a constant of another file has no name, and says which constant it is.
+        self.assertIn(("a.cpp", 8, "signal", None, ("SIGNAL_OF_A_HEADER",)), [tuple(entry) for entry in found])
+        self.assertEqual(("SIGNAL_TILTED",), found[1].constants)
+
+    def test_type_that_a_constant_is_given_to_is_not_read_as_the_constant(self):
+        text = (
+            'const char* const SIGNAL_TAPPED = "tapped";\n'
+            'const Dali::String GREETING = prefix + Dali::String("hello");\n'
+            'std::string Other() { return string{"other"}; }\n'
+            "SignalConnectorType connector1(typeRegistration, Dali::String(SIGNAL_TAPPED), &DoConnectSignal);\n"
+            "TypeAction action1{typeRegistration, std::string{SIGNAL_TAPPED}, &DoAction};\n"
+            "SignalConnectorType connector2(typeRegistration, Names::SIGNAL_TAPPED.data(), &DoConnectSignal);\n"
+        )
+        self.assertEqual(
+            [("a.cpp", 4, "signal", "tapped"), ("a.cpp", 5, "action", "tapped"), ("a.cpp", 6, "signal", "tapped")],
+            [tuple(entry)[:4] for entry in checker.name_registrations("a.cpp", text)],
+        )
+
+    def test_constant_that_gets_its_string_through_a_type_is_read(self):
+        text = (
+            'const Dali::String SIGNAL_FIRST = Dali::String("first");\n'
+            'static const std::string SIGNAL_SECOND = std::string{"second"};\n'
+            'const Dali::String ACTION_THIRD(Dali::String("third"));\n'
+            'constexpr Dali::StringView ACTION_FOURTH{::Dali::StringView{"fourth"}};\n'
+            "SignalConnectorType connector1(typeRegistration, SIGNAL_FIRST, &DoConnectSignal);\n"
+            "SignalConnectorType connector2(typeRegistration, SIGNAL_SECOND.c_str(), &DoConnectSignal);\n"
+            "TypeAction action1(typeRegistration, ACTION_THIRD, &DoAction);\n"
+            "TypeAction action2(typeRegistration, Dali::String(ACTION_FOURTH), &DoAction);\n"
+        )
+        self.assertEqual(
+            [
+                ("a.cpp", 5, "signal", "first"),
+                ("a.cpp", 6, "signal", "second"),
+                ("a.cpp", 7, "action", "third"),
+                ("a.cpp", 8, "action", "fourth"),
+            ],
+            [tuple(entry)[:4] for entry in checker.name_registrations("a.cpp", text)],
+        )
+
+    def test_constant_of_one_name_in_two_namespaces_is_read_by_its_scope(self):
+        text = (
+            'const char* const NAME = "global";\n'
+            "namespace A\n{\n"
+            'const char* const NAME = "first";\n'
+            "TypeAction action1(typeRegistration, NAME, &DoAction);\n"
+            "} // namespace A\n"
+            "namespace B\n{\n"
+            "namespace\n{\n"
+            'const char* const NAME = "second";\n'
+            'const char* const BRACKET = "{";\n'
+            "} // namespace\n"
+            "TypeAction action2(typeRegistration, NAME, &DoAction);\n"
+            "TypeAction action3(typeRegistration, A::NAME, &DoAction);\n"
+            "TypeAction action4(typeRegistration, ::NAME, &DoAction);\n"
+            "void Function() { if(BRACKET[0] == '{') { TypeAction action5(typeRegistration, NAME, &DoAction); } }\n"
+            "} // namespace B\n"
+            "namespace A\n{\n"
+            "namespace Inner\n{\n"
+            "TypeAction action6(typeRegistration, NAME, &DoAction);\n"
+            "} // namespace Inner\n"
+            "} // namespace A\n"
+            "TypeAction action7(typeRegistration, NAME, &DoAction);\n"
+        )
+        self.assertEqual(
+            [
+                ("a.cpp", 5, "action", "first"),
+                ("a.cpp", 14, "action", "second"),
+                ("a.cpp", 15, "action", "first"),
+                ("a.cpp", 16, "action", "global"),
+                ("a.cpp", 17, "action", "second"),
+                ("a.cpp", 23, "action", "first"),
+                ("a.cpp", 26, "action", "global"),
+            ],
+            [tuple(entry)[:4] for entry in checker.name_registrations("a.cpp", text)],
+        )
+
+    def test_constant_whose_scope_does_not_tell_its_string_is_not_read(self):
+        text = (
+            "struct First { static constexpr const char* NAME = \"first\"; };\n"
+            "struct Second { static constexpr const char* NAME = \"second\"; };\n"
+            "TypeAction action1(typeRegistration, First::NAME, &DoAction);\n"
+            'const char* const SIGNAL_ONE = "one";\n'
+            'const char* const SIGNAL_ONE = "other";\n'
+            "SignalConnectorType connector1(typeRegistration, SIGNAL_ONE, &DoConnectSignal);\n"
+            'const char* const SAME = "same";\n'
+            'namespace Other { const char* const SAME = "same"; }\n'
+            "SignalConnectorType connector2(typeRegistration, Third::SAME, &DoConnectSignal);\n"
+        )
+        self.assertEqual(
+            [
+                ("a.cpp", 3, "action", None, ("NAME",)),
+                ("a.cpp", 6, "signal", None, ("SIGNAL_ONE",)),
+                # Every constant of the name has the same string: it is the string whichever one is meant.
+                ("a.cpp", 9, "signal", "same", ("SAME",)),
+            ],
+            [tuple(entry) for entry in checker.name_registrations("a.cpp", text)],
         )
 
     def test_value_and_member_type_are_read_from_the_dump(self):

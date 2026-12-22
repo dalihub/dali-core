@@ -24,8 +24,8 @@ dali3-check-abi-safe-type-design        # dali-core 위에 빌드되는 저장�
 디렉터리의 이름입니다. 종료 코드는 보고할 것이 없으면 0, 규칙 위반이 있으면 1,
 헤더를 읽지 못하면 2입니다. 컴파일되지 않는 헤더는 통과가 아니라 오류입니다.
 `--list-checks`는 검사 목록과 각 검사가 속한 규칙을 출력합니다.
-결과의 마지막에는 보고된 것이 속한 규칙이 나오고, `function-change`나
-`enum-value-change`가 보고되었으면 그것이 속한 이 문서의 절도 나옵니다. 각 검사가
+결과의 마지막에는 보고된 것이 속한 규칙이 나오고, `function-change`처럼 규칙이
+없는 검사가 보고되었으면 그것이 속한 이 문서의 절도 나옵니다. 각 검사가
 무엇을 보고하고 무엇을 리뷰에 남기는지는
 [abi-safe-type-design-checks.ko.md](abi-safe-type-design-checks.ko.md)에 있습니다.
 지금은 한글 문서만 있습니다. dali-core, dali-adaptor, dali-ui의 빌드에서 검사가
@@ -110,7 +110,20 @@ git 체크아웃에서는 스크립트가 작업 트리를 이전 커밋과도 �
 - `property-index-change`, "등록된 속성은 인덱스, 타입, 허용 값을 유지한다" 규칙:
   속성 인덱스의 값. 속성 인덱스는 클래스의 `Property` 구조체에 있는
   열거자입니다.
-- `property-reg-change`, 같은 규칙: `.cpp` 파일의 속성 등록.
+- `property-reg-change`, 같은 규칙: 소스 파일의 속성 등록.
+- `enum-string-change`, 같은 규칙: 소스 파일의 테이블이 enum 값에 붙이는
+  문자열. 열거자의 이름을 문자열로 받는 속성은 이런 테이블에서 문자열을
+  찾습니다. `DALI_ENUM_TO_STRING_TABLE_BEGIN`으로 시작하는 테이블과
+  `Scripting::StringEnum` 배열이 대상입니다.
+- `signal-name-change`, 규칙이 아니라 `function-change`와 같은 이유에 대한 검사:
+  소스 파일이 시그널을 등록할 때 쓰는 이름. 앱은 이 문자열로 시그널에
+  연결합니다.
+- `action-name-change`, 역시 규칙이 아닌 검사: 소스 파일이 액션을 등록할 때
+  쓰는 이름.
+
+마지막 네 검사는 소스 파일을 텍스트로 읽습니다. 소스 파일은 `public-api`와
+`extension-api` 디렉터리가 들어 있는 디렉터리(예: `dali/`)의 `.cpp` 파일과
+헤더입니다. enum 문자열 테이블은 헤더에도 있을 수 있기 때문입니다.
 
 ```
 dali/public-api/math/math-utils.h:149: [inline-change] the inline definition of IsPowerOfTwo [bool (unsigned int)] differs from origin/devel/master (60882a99)
@@ -118,6 +131,8 @@ dali/public-api/images/pixel-data.h:110: [default-arg-change] the default argume
 dali/public-api/math/vector2.h:45: [member-change] the member layout of Vector2 differs from origin/devel/master (60882a99): added: float z
 dali/public-api/actors/actor.h:375: [property-index-change] the property index Actor::Property::SIZE_WIDTH differs from origin/devel/master (60882a99): 10 became 11
 dali/internal/event/actors/actor-impl.cpp:92: [property-reg-change] the registration of property "size" differs from origin/devel/master (60882a99): VECTOR3 became VECTOR2
+dali/internal/event/actors/actor-impl.cpp:118: [enum-string-change] the enum string "OVERLAY_2D" of table DRAW_MODE of origin/devel/master (60882a99) is gone: removed or renamed
+dali/internal/event/actors/actor-impl.cpp:317: [signal-name-change] the signal "touched" of origin/devel/master (60882a99) is gone: removed, or registered under another name
 dali/public-api/math/math-utils.h:207: [inline-change] the inline definition of Lerp [float (float, float, float)] of origin/devel/master (60882a99) is gone: removed, renamed or given another signature
 dali/public-api/rendering/frame-buffer.h:169: [function-change] the function FrameBuffer::AttachColorTexture [void (Dali::Texture)] of origin/devel/master (60882a99) is gone: removed, renamed or given another signature
 dali/public-api/animation/animation.h:147: [enum-value-change] the value of enumerator Animation::EndAction::DISCARD differs from origin/devel/master (60882a99): 1 became 2
@@ -131,9 +146,15 @@ dali/public-api/math/matrix.h:154: [inline-change] the inline definition of Matr
 `noexcept`와 값으로 받는 매개변수의 `const`는 뺍니다. 그래서 같은 함수는 헤더에
 어떻게 적혀 있든 시그니처가 같습니다.
 
-주석과 소스 텍스트의 줄 배치는 비교하지 않습니다. 이전 커밋에 없는 것은
-보고되지 않습니다. 새로 추가된 함수, 값, 기본 인자, 열거자, 클래스, 속성 인덱스,
-등록이 그렇습니다.
+주석과 소스 텍스트의 줄 배치는 비교하지 않습니다. 인라인 정의, 값, 기본 멤버
+초기화는 컴파일된 결과가 같은지를 비교하므로 다음도 보고되지 않습니다. 매개변수의
+이름만 바꾼 것, 연산자 우선순위가 이미 그렇게 묶는 식에 괄호를 더하거나 뺀 것,
+`[[nodiscard]]`, `[[deprecated]]`, `[[maybe_unused]]` 속성입니다. `decltype(auto)`가
+들어 있는 정의는 예외로, 텍스트가 달라지면 모두 보고됩니다. 반환하는 식에 괄호를
+두르면 `decltype(auto)`가 가리키는 타입이 달라지기 때문입니다. 인라인 함수의
+기본 인자는 `default-arg-change`로만 보고됩니다. 이전 커밋에 없는 것은 보고되지
+않습니다. 새로 추가된 함수, 값, 기본 인자, 열거자, 클래스, 속성 인덱스, 등록, enum
+문자열, 시그널, 액션이 그렇습니다.
 
 public 헤더는 양쪽 것을 모두 읽습니다. 이전 커밋에만 있는 `public-api`,
 `extension-api` 디렉터리도 비교하므로, 그 안에 선언되어 있던 것은 사라진 것으로
@@ -163,6 +184,24 @@ public 헤더는 양쪽 것을 모두 읽습니다. 이전 커밋에만 있는 `
   함수와 `= delete`인 함수입니다.
 - 사라진 함수의 기본 인자. 함수가 보고됩니다.
 - 값이 없는 매크로. include guard가 그렇습니다.
+- 다른 소스 파일로 옮긴 속성 등록, enum 문자열 테이블, 시그널, 액션. 이름만
+  바뀌고 문자열과 값이 모두 같은 테이블도 보고되지 않습니다.
+
+이전 커밋의 테이블 하나는 작업 트리의 테이블 하나와 비교하고, 두 테이블을 같은
+테이블과 비교하지 않습니다. 같은 파일의 같은 이름 테이블을 먼저 짝짓고, 그다음에
+다른 파일의 같은 이름 테이블을 짝짓습니다. 그래서 다른 파일에 같은 이름의
+테이블이 있어도 지운 테이블은 보고되고, 두 테이블을 하나로 합치면 테이블 하나가
+사라진 것으로 보고됩니다.
+
+시그널과 액션의 이름은 등록에 문자열로 적혀 있거나, 같은 파일에서 문자열을 받는
+상수일 때 읽습니다. 쌍으로 적은 테이블 항목(`{NAME, 값}`)의 문자열도 같은
+방법으로 읽습니다. 다른 파일에서 오는 이름과 문자열은 비교하지 않습니다. 그
+상수를 헤더 같은 다른 파일로 옮긴 경우도 그렇습니다. 그 등록이나 항목은 사라진
+것으로 보고되지 않고, 그 상수의 문자열이 달라져도 알 수 없습니다. 한 파일이 같은
+이름의 상수에 여러 문자열을 주면, 상수 앞에 적힌 네임스페이스의 상수로 읽고, 앞에
+적힌 것이 없으면 등록이나 항목이 들어 있는 가장 안쪽 네임스페이스나 블록의
+상수로 읽습니다. 그것으로 어느 상수인지 정해지지 않으면 그 이름이나 문자열은
+비교하지 않습니다.
 
 함수는 그대로 있는데 다음 세 가지가 바뀐 경우에도 보고됩니다.
 
@@ -236,7 +275,9 @@ GBS 빌드처럼 git 체크아웃이 아닌 곳에서는 아무것도 비교하�
 넘기므로, `ABI_TYPE_DESIGN_CHECK_FAIL_ON`은 GBS 빌드에 영향을 주지 않습니다.
 
 빌드는 public 헤더, baseline, 스크립트가 바뀌었을 때만 검사를 다시 실행하고,
-속성 등록은 `.cpp` 파일이나 baseline이 바뀌었을 때 다시 비교합니다. 실패한
+소스 파일을 읽는 검사는 소스 파일이나 baseline이 바뀌었을 때 다시 실행합니다.
+이 검사들은 clang-query가 필요하지 않습니다. `--source-checks only`는 이 검사들만
+실행하고, `--source-checks skip`은 이 검사들을 뺀 나머지를 실행합니다. 실패한
 검사는 통과할 때까지 빌드마다 다시 실행되고, 이전 커밋과 비교하지 못했거나
 일부만 비교한 검사도 그렇습니다. `--fail-on`에서 빠진 검사의
 경고는 변경한 직후의 빌드에 출력되고 그다음 빌드에는 출력되지 않으므로, 다시
@@ -245,7 +286,7 @@ GBS 빌드처럼 git 체크아웃이 아닌 곳에서는 아무것도 비교하�
 실행합니다. 이전 커밋이 직전 빌드 때와 달라진 빌드도 그렇습니다. fetch, rebase,
 커밋 뒤나 `ABI_TYPE_DESIGN_CHECK_BASE`로 지정한 브랜치가 이동한 경우입니다. git
 체크아웃에서는 빌드마다 그 커밋이 무엇인지 다시 읽기 때문입니다. public 헤더,
-public 헤더의 디렉터리, `.cpp` 파일, baseline이 추가되거나 삭제된 경우에도 해당
+public 헤더의 디렉터리, 소스 파일, baseline이 추가되거나 삭제된 경우에도 해당
 검사가 다시 실행됩니다. public 헤더가 포함하는 헤더가 바뀐 경우도 그렇고, 이
 저장소의 헤더와 설치된 패키지의
 헤더가 모두 해당합니다. 검사는 자신이 읽은 헤더의 목록을 남기고, 빌드는 그중

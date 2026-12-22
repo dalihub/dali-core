@@ -815,22 +815,25 @@ Afterwards a set is silently ignored, or a get returns nothing.
   property.
 - Reusing the index of a removed property.
 - Renaming the string key of a released property.
+- Removing or renaming a string that a released property accepts as the name
+  of an enum value.
 
 ### Validation
 
 In a git checkout, the check script compares the working tree with an earlier
 commit. It reports a `property-index-change` for each property index whose
-value differs or that is gone, and a `property-reg-change` for each property
-registration that differs or is gone; see
+value differs or that is gone, a `property-reg-change` for each property
+registration that differs or is gone, and an `enum-string-change` for each
+string of an enum string table that is gone or stands for another value; see
 [Comparison With an Earlier Commit](running-abi-safe-type-design-check.md#comparison-with-an-earlier-commit). The
 report fails the check. For a released property it is a violation: restore the
-index or the registration. The script cannot tell whether the property was
-released, so a change to a property that no release has fails as well, until a
-person accepts it as that section says.
+index, the registration or the string. The script cannot tell whether the
+property was released, so a change to a property that no release has fails as
+well, until a person accepts it as that section says.
 
-The script does not see what a setter accepts, or the order, the unit and the
-meaning of the components. List the property registrations touched by a
-change, and read the setter and the getter of each:
+Of what a setter accepts, the script sees the enum strings only. It does not
+see the order, the unit and the meaning of the components. List the property
+registrations touched by a change, and read the setter and the getter of each:
 
 ```sh
 git diff -U0 <base> -- '*.cpp' | rg '^[-+].*(DALI_PROPERTY\(|PROPERTY_REGISTRATION|PropertyRegistration)'

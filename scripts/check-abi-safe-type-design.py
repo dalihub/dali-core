@@ -23,8 +23,10 @@ In a git checkout the script also compares the working tree with the commit
 the work started from: the inline code, the values, the default arguments, the
 functions without a body, the values of the enumerators, the layout of the
 classes and the property indices of the public headers, and the property
-registrations of the source files. It reports each one that differs or is
-gone, and a body or a value that is new in the header. Applications that are
+registrations, the enum strings and the names of the signals and the actions
+of the source files. It reports each one that differs or is gone, and a body
+or a value that is new in the header. Inline code and values are compared as
+the code they compile to, not as they are written. Applications that are
 already built depend on them, so each one fails the check until a person
 accepts it: with a line of the baseline file that is added together with the
 change and gives the reason. Such a line accepts the change only while the
@@ -34,6 +36,7 @@ that fail, when the others are to give warnings only.
 """
 
 import argparse
+import hashlib
 import json
 import re
 import shlex
@@ -86,11 +89,15 @@ COMPARISON_CHECKS = {
     "member-change": "Do Not Expose Data Members of a Type That Can Grow",
     "property-index-change": "A Registered Property Keeps Its Index, Type and Accepted Values",
     "property-reg-change": "A Registered Property Keeps Its Index, Type and Accepted Values",
+    "enum-string-change": "A Registered Property Keeps Its Index, Type and Accepted Values",
+    "signal-name-change": "Comparison With an Earlier Commit",
+    "action-name-change": "Comparison With an Earlier Commit",
 }
 # Names in COMPARISON_CHECKS that are sections of CHECK_DOCUMENT, not rules of RULES_DOCUMENT.
 CHECK_DOCUMENT_SECTIONS = frozenset({"Comparison With an Earlier Commit"})
-# The comparison check that reads the source files, not the headers: it needs no clang-query.
-SOURCE_CHECK = "property-reg-change"
+# The comparison checks that read the source files as text, the .cpp files and
+# the headers beside them: they need no clang-query.
+SOURCE_CHECKS = frozenset({"property-reg-change", "enum-string-change", "signal-name-change", "action-name-change"})
 
 # Standard headers a public header may include: the compile-time part of the
 # C++ library, and the C library, whose ABI is stable.
@@ -884,9 +891,14 @@ CHANGE_SUMMARIES = (
     ("member-change", "member layout(s)"),
     ("property-index-change", "property index(es)"),
     ("property-reg-change", "property registration(s)"),
+    ("enum-string-change", "enum string(s)"),
+    ("signal-name-change", "signal name(s)"),
+    ("action-name-change", "action name(s)"),
 )
 BASE_FILE_SUFFIXES = (".h", ".hpp", ".inl")
-SOURCE_FILE_SUFFIX = ".cpp"
+# The files that the SOURCE_CHECKS read. A header can have a table of enum
+# strings or a registration as well, and one of them can move into a header.
+SOURCE_FILE_SUFFIXES = (".cpp",) + BASE_FILE_SUFFIXES
 CONSTANT_VALUE = re.compile(r"value: Int (-?\d+)$")
 # The place of a type without a name, as clang writes it into the name of the type.
 TYPE_LOCATION = re.compile(r"\((anonymous|unnamed|lambda)([^()]*?) at [^()]*\)")
@@ -896,6 +908,44 @@ REGISTRATION = re.compile(
 )
 STRING_LITERAL = re.compile(r'^"((?:[^"\\]|\\.)*)"$')
 Registration = namedtuple("Registration", "path line callee name arguments")
+# The start of a table that gives the strings of an enum: the macro that begins one, or an array of StringEnum.
+ENUM_TABLE = re.compile(
+    r"\b(?:(DALI_ENUM_TO_STRING_TABLE_BEGIN\w*)\s*\(|StringEnum\s+(\w+)\s*\[[^\]]*\]\s*(?:=\s*)?\{)"
+)
+ENUM_TABLE_END = re.compile(r"\bDALI_ENUM_TO_STRING_TABLE_END\b")
+# An entry of such a table: a macro that takes the name of the enumerator, or a
+# pair of the string and its value. The string of a pair is written there, or
+# it is that of a constant.
+ENUM_STRING_MACRO = re.compile(r"\bDALI_ENUM(?:_CLASS)?_TO_STRING(\w*)\s*\(")
+ENUM_STRING_PAIR = re.compile(r'\{\s*("(?:[^"\\]|\\.)*"|[^{}",]+?)\s*,\s*([^{}]*?)\s*\}')
+# table is the name of the table, and value what the string stands for, as it
+# is written. constant is the constant that the string was read from, and None
+# for a string that is written in the table. For a string that is not read,
+# name is None and constant is the constant that has it.
+EnumString = namedtuple("EnumString", "path line table name value constant", defaults=(None,))
+# The start of the registration of a signal or an action: an object of the type registry, or a macro.
+NAME_REGISTRATION = re.compile(
+    r"\b(?:(SignalConnectorType|TypeAction)\b(?:\s+\w+)?\s*[({]|(\w*(SIGNAL|ACTION)_REGISTRATION\w*)\s*\()"
+)
+# A constant that is a string, where it gets its value: from the string, or
+# from a type that is made of the string, as in NAME = Dali::String("text").
+STRING_CONSTANT = re.compile(
+    r"\b([A-Za-z_]\w*)\s*(?:\[\s*\]\s*)?(?:=\s*|[({]\s*)"
+    r'(?:(?:::\s*)?(?:\w+::)*\w+\s*[({]\s*)?"((?:[^"\\]|\\.)*)"'
+)
+# A word that can be a constant, with the scopes that are written in front of
+# it: not a word that is called, which is a type or a function that the
+# constant is given to, and not the name of a scope.
+CONSTANT_WORD = re.compile(r"((?:::\s*)?(?:\b[A-Za-z_]\w*\s*::\s*)*)\b([A-Za-z_]\w*)\b(?!\s*(?:[({]|::))")
+# The bracket that opens a namespace, with the names of the namespace: none for one without a name.
+NAMESPACE_BLOCK = re.compile(r"\bnamespace\b\s*((?:[A-Za-z_]\w*\s*(?:::\s*(?:inline\s+)?[A-Za-z_]\w*\s*)*)?)\{")
+# A bracket that opens or closes a block of source text, or a string, in which a bracket is no block.
+BLOCK_TOKEN = re.compile(r'"(?:[^"\\\n]|\\.)*"|\'(?:[^\'\\\n]|\\.)*\'|[{}]')
+# kind is "signal" or "action". constants has the constant that the name was
+# read from, and none for a name that is a string. For a name that is not read,
+# name is None and constants has every word that can be its constant.
+NameRegistration = namedtuple("NameRegistration", "path line kind name constants")
+NAME_CHECKS = {"signal": "signal-name-change", "action": "action-name-change"}
 MACRO_DEFINITION = re.compile(r"^[ \t]*#[ \t]*define[ \t]+([A-Za-z_]\w*)(.*)$", re.S)
 # The attribute of a declaration that the library does not export, in the dump of the declaration.
 HIDDEN_VISIBILITY = re.compile(r"^[|`]-VisibilityAttr .*\bHidden$")
@@ -909,6 +959,32 @@ LAYOUT_ATTRIBUTES = {
     "NoUniqueAddressAttr": "no_unique_address",
 }
 
+# What the shape of a definition leaves out of its dump with all that is in it:
+# the doc comment, and the attributes that only ask the compiler for a warning.
+SHAPE_LEFT_OUT = frozenset({"FullComment", "WarnUnusedResultAttr", "DeprecatedAttr", "UnusedAttr"})
+# The kinds of declaration that have parameters of their own.
+FUNCTION_KINDS = frozenset(
+    {"FunctionDecl", "CXXMethodDecl", "CXXConstructorDecl", "CXXDestructorDecl", "CXXConversionDecl"}
+)
+# The lines that draw the tree of a dump, in front of a node.
+DUMP_TREE = re.compile(r"^(?:[| ] )*(?:[|`]-)?")
+# A node of a dump that has an address: its kind, the address, and those of the nodes it is declared after.
+DUMP_NODE = re.compile(r"^(\w+) (0x[0-9a-f]+)(?: (?:parent|prev) 0x[0-9a-f]+)*")
+# An address in a line of a dump, and the name of the declaration it is the address of.
+DUMP_ADDRESS = re.compile(r" 0x[0-9a-f]+\b( '(?:[^'\\]|\\.)*')?")
+# An attribute that only asks the compiler for a warning, as clang prints it.
+WARNING_ATTRIBUTE = re.compile(
+    r"\[\[\s*(?:nodiscard|maybe_unused|deprecated)\b[^\[\]]*\]\]"
+    r"|__attribute__\(\((?:warn_unused_result|unused|deprecated\b[^()]*(?:\([^()]*\))?)\)\)"
+)
+# The type that the compiler takes from an expression as it is written: with
+# brackets around a name it is a reference, and without them it is not.
+DEDUCED_AS_WRITTEN = re.compile(r"\bdecltype\s*\(\s*auto\s*\)")
+# One token of the text clang prints for a definition.
+TEXT_TOKEN = re.compile(
+    r"\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)*'|\d[\w.']*|[A-Za-z_]\w*|::|->|<<=|>>=|[-+*/%&|^!=<>]=|\S"
+)
+
 # symbol is what a line of the baseline accepts the change by: the name of the
 # declaration, and for a function its signature as well, as the message has them.
 Change = namedtuple("Change", "path line check message symbol")
@@ -921,11 +997,14 @@ class Definition:
     of the type behind every alias: the same for every spelling of the function.
     """
 
-    __slots__ = ("line", "texts", "label", "owner", "identity")
+    __slots__ = ("line", "texts", "shapes", "parameters", "label", "owner", "identity")
 
     def __init__(self, line, label="", owner=None, identity=None):
         self.line = line
         self.texts = set()
+        # For inline code and values, the definition_shape() of each text, and the names of the parameters in them.
+        self.shapes = set()
+        self.parameters = set()
         self.label = label
         self.owner = owner
         self.identity = identity
@@ -1082,6 +1161,138 @@ def strip_comments(text):
         result.append(character)
         index += 1
     return "".join(result)
+
+
+def behind_range(text):
+    """What follows the source range that text begins with: ' <line:3:1, col:9> rest' gives ' rest'."""
+    depth = 0
+    for index, character in enumerate(text):
+        depth += {"<": 1, ">": -1}.get(character, 0)
+        if character == ">" and depth == 0:
+            return text[index + 1 :]
+    return text
+
+
+def shape_lines(dump, names=None):
+    """The lines of the dump of a definition, without what does not change the code it compiles to.
+
+    Left out are the addresses and the places in the source, the doc comment,
+    the attributes that only ask for a warning, and the brackets around an
+    expression: the tree says what they group. A parameter is called by its
+    place, so its name can change, and the default arguments of the function
+    itself are left to the check of their own. The names of the parameters are
+    added to names.
+
+    A dump does not say all that a definition names: not the arguments a
+    template is called with, for one. So two definitions are the same code when
+    these lines and their reduced_text() are both the same.
+    """
+    lines = []
+    parameters = {}
+    of_function = DUMP_NODE.match(dump[0]) and dump[0].split(" ", 1)[0] in FUNCTION_KINDS
+    left_out = None
+    lifted = []
+
+    def without_address(match):
+        address = match.group(0).split(" ", 2)[1]
+        return " #%d" % parameters[address] if address in parameters else match.group(1) or ""
+
+    for number, line in enumerate(dump):
+        if not line:
+            continue
+        tree = DUMP_TREE.match(line).group(0)
+        depth = len(tree) // 2
+        if left_out is not None:
+            if depth > left_out:
+                continue
+            left_out = None
+        while lifted and lifted[-1] >= depth:
+            lifted.pop()
+        content = line[len(tree) :]
+        node = DUMP_NODE.match(content)
+        kind = node.group(1) if node else ""
+        if kind in SHAPE_LEFT_OUT:
+            left_out = depth
+            continue
+        if kind == "ParenExpr":
+            # What is in the brackets takes their place in the tree.
+            lifted.append(depth)
+            continue
+        if node:
+            rest = content[node.end() :]
+            if rest.startswith(" <"):
+                rest = behind_range(rest)
+            head, quote, tail = rest.partition(" '")
+            words = head.split()
+            if words and DUMP_NAME_PREFIX.match(words[0]):
+                words = words[1:]
+            if number == 0:
+                # Whether other code names the declaration is not part of it.
+                words = [word for word in words if word not in ("used", "referenced")]
+            if kind == "ParmVarDecl":
+                parameters[node.group(2)] = len(parameters) + 1
+                if words and words[-1] not in DUMP_FLAG_WORDS:
+                    if names is not None:
+                        names.add(words[-1])
+                    words = words[:-1]
+                words.insert(0, "#%d" % len(parameters))
+                if of_function and depth == 1:
+                    left_out = depth
+                    tail = tail[: -len(" cinit")] if tail.endswith(" cinit") else tail
+            content = " ".join([kind] + words) + quote + tail
+        content = TYPE_LOCATION.sub(r"(\1\2)", DUMP_ADDRESS.sub(without_address, content))
+        lines.append("%d %s" % (depth - len(lifted), content))
+    return lines
+
+
+def definition_shape(dump, names=None):
+    """The digest of the shape_lines() of a dumped definition."""
+    return hashlib.sha1("\n".join(shape_lines(dump, names)).encode(errors="replace")).digest()
+
+
+def reduced_text(text, names, of_function):
+    """The tokens of the text clang prints for a definition, without what its shape_lines() answer for.
+
+    Left out are the round brackets, the attributes that only ask for a
+    warning, the given names of parameters, and for a function the default
+    arguments of its own parameters. What is left names everything that the
+    definition uses, with the scope and the template arguments it is written
+    with.
+    """
+    tokens = []
+    round_depth = curly_depth = 0
+    in_default = False
+    for token in TEXT_TOKEN.findall(WARNING_ATTRIBUTE.sub(" ", text)):
+        if token in "()":
+            round_depth += 1 if token == "(" else -1
+            in_default = in_default and round_depth > 0
+            continue
+        if token in "{}":
+            curly_depth += 1 if token == "{" else -1
+        if of_function and round_depth == 1 and curly_depth == 0:
+            # Between the brackets of the parameters: "= value" up to the next parameter.
+            if token == "=" and not in_default:
+                in_default = True
+            elif token == "," and in_default:
+                in_default = False
+        if not in_default and token not in names:
+            tokens.append(token)
+    return tuple(tokens)
+
+
+def same_code(old, new, of_function):
+    """Whether two definitions with other texts are written in another way and compile to the same code."""
+    if not old.shapes or old.shapes != new.shapes:
+        return False
+    # Brackets are not another way to write what decltype(auto) takes its type
+    # from: 'return (t.x);' returns a reference and 'return t.x;' a value, and
+    # the tree of a template does not have the type.
+    if any(DEDUCED_AS_WRITTEN.search(text) for text in old.texts | new.texts):
+        return False
+    names = old.parameters | new.parameters
+    return {reduced_text(text, names, of_function) for text in old.texts} == {
+        reduced_text(text, names, of_function) for text in new.texts
+    }
 
 
 def constant_value(dump):
@@ -1368,6 +1579,7 @@ def inline_definitions(clang_query, root, include_roots, directories, headers, c
             entry = definitions.setdefault(key, Definition(node.line, owner=inside, identity=identity))
             entry.line = min(entry.line, node.line)
             entry.texts.add(text)
+            entry.shapes.add(definition_shape(dump, entry.parameters))
 
     # The layout of a class: its base classes, what is asked of the class as a
     # whole, and its data members in the order they are declared.
@@ -1781,21 +1993,338 @@ def registration_text(registration):
     return "%s(%s)" % (registration.callee, ", ".join(registration.arguments))
 
 
-def registration_changes(repo, commit, base_name, changed):
+def bracket_end(text, start):
+    """The index behind the bracket that closes the one at text[start], or the end of text."""
+    depth = 0
+    quote = None
+    index = start
+    while index < len(text):
+        character = text[index]
+        if quote:
+            if character == "\\":
+                index += 1
+            elif character == quote:
+                quote = None
+        elif character in "\"'":
+            quote = character
+        elif character in "([{":
+            depth += 1
+        elif character in ")]}":
+            depth -= 1
+            if depth == 0:
+                return index + 1
+        index += 1
+    return len(text)
+
+
+def scope_at(text, position):
+    """The namespaces and the blocks that a position of source text is in, the outermost first.
+
+    A namespace is known by its name, so one that is opened again is the same
+    scope. A namespace without a name is left out: what is in it belongs to
+    the scope around it. Any other block is known by its place.
+    """
+    namespaces = {match.end() - 1: match.group(1) for match in NAMESPACE_BLOCK.finditer(text, 0, position)}
+    blocks = []
+    for token in BLOCK_TOKEN.finditer(text, 0, position):
+        if token.group() == "{":
+            names = namespaces.get(token.start())
+            if names is None:
+                blocks.append((token.start(),))
+            else:
+                blocks.append(tuple(name for name in re.findall(r"\w+", names) if name != "inline"))
+        elif token.group() == "}" and blocks:
+            blocks.pop()
+    return tuple(label for block in blocks for label in block)
+
+
+def string_constants(text):
+    """{name: [(position, string)]} for the constants that source text gives a string to."""
+    constants = {}
+    for match in STRING_CONSTANT.finditer(text):
+        constants.setdefault(match.group(1), []).append((match.start(1), match.group(2)))
+    return constants
+
+
+def constant_string(text, places, qualifier, position):
+    """The string of the constant that is named at a position of source text, or None when the text does not tell.
+
+    places has where the text gives a string to a constant of that name:
+    [(position, string)]. When the strings differ, the constant is the one of
+    the namespace that qualifier names, or without a qualifier the one of the
+    innermost namespace or block that the position is in. None when no
+    constant is found in that way, or constants with several strings are.
+    """
+    strings = {string for _, string in places}
+    if len(strings) > 1:
+        names = tuple(re.findall(r"\w+", qualifier))
+        here = scope_at(text, position)
+        visible = {}
+        for place, string in places:
+            scope = scope_at(text, place)
+            if qualifier.startswith("::"):
+                depth = 0 if scope == names else None
+            elif names:
+                depth = 0 if scope[-len(names) :] == names else None
+            else:
+                depth = len(scope) if scope == here[: len(scope)] else None
+            if depth is not None:
+                visible.setdefault(depth, set()).add(string)
+        strings = visible[max(visible)] if visible else set()
+    return next(iter(strings)) if len(strings) == 1 else None
+
+
+def enum_tables(path, text):
+    """The tables of source text that give strings to the values of an enum: the [EnumString] of each.
+
+    A table is what DALI_ENUM_TO_STRING_TABLE_BEGIN begins, or an array of
+    StringEnum. A property that takes the name of an enumerator as a string
+    looks the string up in such a table.
+    """
+    text = blank_directives(strip_comments(text))
+    constants = string_constants(text)
+    tables = []
+    for match in ENUM_TABLE.finditer(text):
+        if match.group(1):
+            arguments = call_arguments(text, match.end() - 1)
+            if not arguments:
+                continue
+            table = arguments[-1]
+            start = bracket_end(text, match.end() - 1)
+            end = ENUM_TABLE_END.search(text, start)
+            end = end.start() if end else len(text)
+        else:
+            table = match.group(2)
+            start = match.end() - 1
+            end = bracket_end(text, start)
+        entries = []
+        for entry in ENUM_STRING_MACRO.finditer(text, start, end):
+            arguments = call_arguments(text, entry.end() - 1)
+            if entry.group(1).startswith("_TABLE") or not arguments:
+                continue
+            # DALI_ENUM_TO_STRING(s) gives the string "s"; the others give the last argument, inside the others.
+            entries.append((entry.start(), arguments[-1], "::".join(arguments), None))
+        for entry in ENUM_STRING_PAIR.finditer(text, start, end):
+            value = " ".join(entry.group(2).split())
+            literal = STRING_LITERAL.match(entry.group(1))
+            if literal:
+                entries.append((entry.start(), literal.group(1), value, None))
+                continue
+            # {NAME, value}: the string is that of NAME, when this file gives NAME a string.
+            words = CONSTANT_WORD.findall(entry.group(1))
+            known = [(qualifier, word) for qualifier, word in words if word in constants]
+            if known:
+                qualifier, word = known[0]
+                name = constant_string(text, constants[word], qualifier, entry.start())
+                entries.append((entry.start(), name, value, word))
+            elif words:
+                entries.append((entry.start(), None, value, words[0][1]))
+        tables.append(
+            [
+                EnumString(path, text.count("\n", 0, position) + 1, table, name, value, constant)
+                for position, name, value, constant in sorted(entries, key=lambda entry: entry[0])
+            ]
+        )
+    return tables
+
+
+def enum_strings(path, text):
+    """The strings that the tables of source text give to the values of an enum."""
+    return [entry for table in enum_tables(path, text) for entry in table]
+
+
+def name_registrations(path, text):
+    """The signals and the actions that source text registers.
+
+    The name of one is the string in the registration, or the string of a
+    constant that the registration names and the same file gives a string to.
+    One that names a constant of another file has no name.
+    """
+    text = blank_directives(strip_comments(text))
+    constants = string_constants(text)
+    found = []
+    for match in NAME_REGISTRATION.finditer(text):
+        arguments = call_arguments(text, match.end() - 1)
+        if not arguments:
+            continue
+        if match.group(1):
+            kind = "signal" if match.group(1) == "SignalConnectorType" else "action"
+            # The type registration, the name, the function.
+            named = arguments[1:2]
+        else:
+            kind = match.group(3).lower()
+            named = arguments
+        name = None
+        words = ()
+        for argument in named:
+            literal = STRING_LITERAL.match(argument)
+            if literal:
+                name, words = literal.group(1), ()
+                break
+            if match.group(1) and '"' not in argument:
+                # Dali::String(SIGNAL_TOUCHED) names SIGNAL_TOUCHED, and not String:
+                # a call such as String("text") elsewhere in the file is no constant.
+                qualified = CONSTANT_WORD.findall(argument)
+                words = tuple(word for _, word in qualified)
+                known = [(qualifier, word) for qualifier, word in qualified if word in constants]
+                if known:
+                    qualifier, word = known[0]
+                    name, words = constant_string(text, constants[word], qualifier, match.start()), (word,)
+                    break
+        if name is not None or words:
+            line = text.count("\n", 0, match.start()) + 1
+            found.append(NameRegistration(path, line, kind, name, words))
+    return found
+
+
+def changed_sources(repo, commit, changed):
+    """({path: text}, {path: text}) of the changed source files: as the base has them, and as the working tree has them.
+
+    The source files are the .cpp files and the headers.
+    """
+    sources = {path: status for path, status in changed.items() if path.endswith(SOURCE_FILE_SUFFIXES)}
+    in_base = sorted(path for path, status in sources.items() if status != "A")
+    before = {
+        path: content.decode(errors="replace")
+        for path, content in (read_base_files(repo, commit, in_base).items() if in_base else ())
+    }
+    after = {
+        path: (repo / path).read_text(errors="replace")
+        for path in sorted(path for path, status in sources.items() if status != "D")
+        if (repo / path).is_file()
+    }
+    return before, after
+
+
+def read_all(reader, texts):
+    """What reader finds in each of the texts of {path: text}, in one list."""
+    return [entry for path in sorted(texts) for entry in reader(path, texts[path])]
+
+
+def enum_string_changes(before, after, base_name):
+    """[Change] for the enum strings of the changed source files that the base has and the working tree has not.
+
+    Each table of the base has one table of the working tree to be compared
+    with, and no two have the same one: the table of the same name in the
+    same file first, then one of that name in another file. Of several, it is
+    the one that shares the most strings. A table that is left over is the
+    same table when one that is left over on the other side has all its
+    strings with their values. A string that is new is not a change, and
+    neither is one whose constant has its string in another file now.
+    """
+    check = "enum-string-change"
+
+    def tables(texts):
+        found = [table for path in sorted(texts) for table in enum_tables(path, texts[path]) if table]
+        return sorted(found, key=lambda table: (table[0].path, table[0].table))
+
+    def content(table):
+        return sorted(
+            (entry.name is None, entry.constant if entry.name is None else entry.name, entry.value) for entry in table
+        )
+
+    old_tables, new_tables = tables(before), tables(after)
+    partners = {}
+    free = set(range(len(new_tables)))
+
+    def pair(same):
+        candidates = []
+        for index, old in enumerate(old_tables):
+            names = {entry.name for entry in old}
+            for other in sorted(free) if index not in partners else ():
+                if same(old[0], new_tables[other][0]):
+                    shared = len(names & {entry.name for entry in new_tables[other]})
+                    candidates.append((-shared, index, other))
+        for _, index, other in sorted(candidates):
+            if index not in partners and other in free:
+                partners[index] = other
+                free.discard(other)
+
+    pair(lambda old, new: (old.path, old.table) == (new.path, new.table))
+    pair(lambda old, new: old.table == new.table)
+    changes = []
+    for index, entries in enumerate(old_tables):
+        path, table = entries[0].path, entries[0].table
+        if index not in partners:
+            renamed = [other for other in sorted(free) if content(new_tables[other]) == content(entries)]
+            if renamed:
+                free.discard(renamed[0])
+                continue
+            message = "the enum string table %s of %s is gone: removed or renamed" % (table, base_name)
+            changes.append(Change(path, entries[0].line, check, message, table))
+            continue
+        now = {}
+        unread = set()
+        for entry in new_tables[partners[index]]:
+            if entry.name is None:
+                unread.add(entry.constant)
+            else:
+                now.setdefault(entry.name, entry)
+        for entry in entries:
+            if entry.name is None:
+                continue
+            symbol = "%s::%s" % (table, entry.name)
+            subject = 'the enum string "%s" of table %s' % (entry.name, table)
+            other = now.get(entry.name)
+            if other is None and entry.constant in unread:
+                continue
+            if other is None:
+                message = "%s of %s is gone: removed or renamed" % (subject, base_name)
+                changes.append(Change(path, entry.line, check, message, symbol))
+            elif other.value != entry.value:
+                message = "%s differs from %s: %s became %s" % (subject, base_name, entry.value, other.value)
+                changes.append(Change(other.path, other.line, check, message, symbol))
+    return changes
+
+
+def name_changes(before, after, base_name):
+    """[Change] for the signals and the actions of the changed source files that the working tree registers no more.
+
+    One that is only moved, to another line or another file, is registered on
+    both sides and is not a change. Neither is one that the file still
+    registers with the constant it had, when the string of that constant is in
+    another file now: the name is not read there, so it is not compared.
+    """
+    left = {}
+    unread = []
+    for entry in read_all(name_registrations, after):
+        if entry.name is None:
+            unread.append(entry)
+        else:
+            left[(entry.kind, entry.name)] = left.get((entry.kind, entry.name), 0) + 1
+    changes = []
+    for entry in read_all(name_registrations, before):
+        if entry.name is None:
+            continue
+        if left.get((entry.kind, entry.name), 0) > 0:
+            left[(entry.kind, entry.name)] -= 1
+            continue
+        same = [
+            other
+            for other in unread
+            if (other.path, other.kind) == (entry.path, entry.kind) and set(entry.constants) & set(other.constants)
+        ]
+        if same:
+            unread.remove(same[0])
+            continue
+        message = 'the %s "%s" of %s is gone: removed, or registered under another name' % (
+            entry.kind,
+            entry.name,
+            base_name,
+        )
+        changes.append(Change(entry.path, entry.line, NAME_CHECKS[entry.kind], message, entry.name))
+    return changes
+
+
+def registration_changes(before, after, base_name):
     """[Change] for the property registrations of the changed source files that the base has in another form.
 
     A registration that is only moved, to another line or another file, is the
     same text on both sides and is not a change.
     """
-    sources = {path: status for path, status in changed.items() if path.endswith(SOURCE_FILE_SUFFIX)}
-    before = []
-    in_base = sorted(path for path, status in sources.items() if status != "A")
-    for path, content in read_base_files(repo, commit, in_base).items() if in_base else ():
-        before += property_registrations(path, content.decode(errors="replace"))
-    after = []
-    for path in sorted(path for path, status in sources.items() if status != "D"):
-        if (repo / path).is_file():
-            after += property_registrations(path, (repo / path).read_text(errors="replace"))
+    check = "property-reg-change"
+    before = read_all(property_registrations, before)
+    after = read_all(property_registrations, after)
 
     def unmatched(entries, others):
         left = {}
@@ -1820,7 +2349,7 @@ def registration_changes(repo, commit, base_name, changed):
                 old.name,
                 base_name,
             )
-            changes.append(Change(old.path, old.line, SOURCE_CHECK, message, old.name))
+            changes.append(Change(old.path, old.line, check, message, old.name))
             continue
 
         def difference(entry):
@@ -1837,7 +2366,7 @@ def registration_changes(repo, commit, base_name, changed):
         pairs = difference(partner)
         detail = ", ".join("%s became %s" % pair for pair in pairs) if pairs else "the form of the registration changed"
         message = 'the registration of property "%s" differs from %s: %s' % (old.name, base_name, detail)
-        changes.append(Change(partner.path, partner.line, SOURCE_CHECK, message, old.name))
+        changes.append(Change(partner.path, partner.line, check, message, old.name))
     return changes
 
 
@@ -2143,6 +2672,9 @@ def header_changes(sources, directories, clang_query, commit, base_name):
     for old, key in sorted(pairs, key=str):
         if before[old].texts == after[key].texts:
             continue
+        if same_code(before[old], after[key], key[0] == "inline definition"):
+            # Written in another way: other names of the parameters, other brackets.
+            continue
         kind = key[0]
         detail = ""
         if kind == "member layout":
@@ -2204,12 +2736,15 @@ def find_changes(sources, clang_query, requested_base, selected):
     # Any header counts, not the public ones alone: one that a public header
     # includes may give another type to what the public header declares.
     headers_differ = any(path.endswith(BASE_FILE_SUFFIXES) for path in everything)
-    if selected - {SOURCE_CHECK} and headers_differ:
+    if selected - SOURCE_CHECKS and headers_differ:
         changes, incomplete, left_out = header_changes(
             sources, directories, find_clang_query(clang_query), commit, base_name
         )
-    if SOURCE_CHECK in selected:
-        changes += registration_changes(sources.repo, commit, base_name, changed)
+    if selected & SOURCE_CHECKS:
+        before, after = changed_sources(sources.repo, commit, changed)
+        changes += registration_changes(before, after, base_name)
+        changes += enum_string_changes(before, after, base_name)
+        changes += name_changes(before, after, base_name)
     return Found(base, sorted(change for change in changes if change.check in selected), incomplete, left_out)
 
 
@@ -2401,6 +2936,12 @@ def parse_arguments(arguments):
         help="do not run this check; may be repeated",
     )
     parser.add_argument(
+        "--source-checks",
+        choices=("only", "skip"),
+        help="'only' runs only the comparison checks that read the source files (%s), and 'skip' runs "
+        "every check but them. For a build, which runs them in a step of its own" % ", ".join(sorted(SOURCE_CHECKS)),
+    )
+    parser.add_argument(
         "--base",
         metavar="COMMIT",
         help="commit to compare the working tree with, for the comparison checks "
@@ -2460,8 +3001,10 @@ def parse_arguments(arguments):
 
 
 def selected_checks(options):
-    selected = set(options.check or list(CHECKS) + list(COMPARISON_CHECKS))
-    return selected - set(options.skip_check)
+    selected = set(options.check or list(CHECKS) + list(COMPARISON_CHECKS)) - set(options.skip_check)
+    if options.source_checks == "only":
+        return selected & SOURCE_CHECKS
+    return selected - SOURCE_CHECKS if options.source_checks == "skip" else selected
 
 
 def compile_flags_of(options):
@@ -2661,8 +3204,8 @@ def compare_with_base(options, sources, selected, baseline, baseline_path):
 def run(options, output):
     started = time.time_ns()
     selected = selected_checks(options)
-    # Only the comparison of the source files runs without reading the headers.
-    reads_headers = bool(selected - {SOURCE_CHECK})
+    # Only the comparisons of the source files run without reading the headers.
+    reads_headers = bool(selected - SOURCE_CHECKS)
     sources = read_sources(options, with_flags=reads_headers)
     headers, findings = analyze(options, sources) if reads_headers else ([], [])
     baseline_path = options.baseline or default_baseline(options.repo.resolve())

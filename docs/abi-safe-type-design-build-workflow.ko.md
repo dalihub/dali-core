@@ -69,7 +69,7 @@ dali-ui       configure → make (검사)
 | `ENABLE_ABI_TYPE_DESIGN_CHECK` | `AUTO` | `AUTO`: clang-query, python3, 스크립트가 있으면 실행하고 없으면 건너뜁니다. 크로스 빌드와 Linux가 아닌 호스트에서는 실행하지 않습니다. `ON`: 없으면 configure 오류입니다. `OFF`: 끕니다 |
 | `ABI_TYPE_DESIGN_CHECK_SCRIPT` | 빈 값 | 스크립트 경로를 직접 지정합니다 |
 | `ABI_TYPE_DESIGN_CHECK_BASE` | 빈 값 | 비교할 커밋을 지정합니다. 5장 참고 |
-| `ABI_TYPE_DESIGN_CHECK_FAIL_ON` | 빈 값 | 실패로 처리할 비교 검사의 목록입니다. 빈 값이면 일곱 비교 검사 전부이고, 목록에 없는 검사는 경고가 됩니다. 5장 참고 |
+| `ABI_TYPE_DESIGN_CHECK_FAIL_ON` | 빈 값 | 실패로 처리할 비교 검사의 목록입니다. 빈 값이면 열 비교 검사 전부이고, 목록에 없는 검사는 경고가 됩니다. 5장 참고 |
 
 스크립트는 다음 순서로 찾습니다.
 
@@ -91,8 +91,12 @@ dali-ui       configure → make (검사)
 
 configure는 세 가지를 더 정합니다.
 
-- 저장소에 `.git`이 있으면 이전 커밋과의 비교가 켜지고, `.cpp` 파일의 속성
-  등록을 비교하는 단계가 추가됩니다.
+- 저장소에 `.git`이 있으면 이전 커밋과의 비교가 켜지고, 소스 파일(`.cpp` 파일과
+  그 옆의 헤더)을 텍스트로 읽는 검사(속성 등록, enum 문자열, 시그널과 액션의
+  이름)를 실행하는 단계가 추가됩니다. 어느 검사가 그런지는 스크립트가 정하고, 훅은
+  `--source-checks only`와 `--source-checks skip`으로 두 단계를 나눕니다. 이
+  옵션이 없는 이전 dali-core의 스크립트에는 `property-reg-change` 하나만
+  이름으로 넘깁니다.
 - configure할 때의 `PKG_CONFIG_PATH`가 검사 명령에 기록됩니다. 나중에 다른
   셸에서 `make`를 해도 같은 하위 패키지를 찾습니다.
 - 하위 패키지의 pkg-config 이름(`dali3-core`, `dali3-adaptor`)이 검사 명령에
@@ -106,10 +110,10 @@ configure는 세 가지를 더 정합니다.
 | 단계 | 로그의 줄 | 다시 실행되는 조건 | 시간 |
 |---|---|---|---|
 | 헤더 검사 | `Checking the public headers against the ABI-safe type design rules` | 검사 대상 헤더, baseline, 스크립트, 검사 옵션이 바뀜 | 1장 표 참고 |
-| 속성 등록 비교 | `Comparing the property registrations with an earlier commit` | 모듈 디렉터리의 `.cpp`, baseline, 스크립트, 검사 옵션이 바뀜. git 체크아웃에서만 있음 | 약 0.2초 |
+| 소스 파일 비교 | `Comparing the registrations and the enum strings of the source files with an earlier commit` | 모듈 디렉터리의 `.cpp`와 헤더, baseline, 스크립트, 검사 옵션이 바뀜. git 체크아웃에서만 있음 | 약 0.2초 |
 
 - 바뀐 것이 없으면 두 단계 모두 실행되지 않습니다.
-- 파일이 추가되거나 삭제되어 검사 대상 헤더나 `.cpp`의 목록이 달라진 경우에도
+- 파일이 추가되거나 삭제되어 검사 대상 헤더나 소스 파일의 목록이 달라진 경우에도
   해당 단계가 다시 실행됩니다. `public-api`, `extension-api` 디렉터리가 새로
   생긴 경우와 baseline 파일이 추가되거나 삭제된 경우도 같습니다.
 - public 헤더가 포함하는 헤더가 바뀐 경우에도 두 단계가 다시 실행됩니다. 이
@@ -155,7 +159,10 @@ configure는 세 가지를 더 정합니다.
 | `enum-value-change` | 이전 커밋과 값이 달라지거나 사라진 열거자 | 실패 (비교) |
 | `member-change` | 이전 커밋과 기반 클래스, 데이터 멤버, 정렬이 달라진 클래스, 사라진 클래스 | 실패 (비교) |
 | `property-index-change` | 이전 커밋과 값이 달라지거나 사라진 속성 인덱스 | 실패 (비교) |
-| `property-reg-change` | 이전 커밋과 달라지거나 사라진 `.cpp`의 속성 등록. 속성 등록 비교 단계가 실행 | 실패 (비교) |
+| `property-reg-change` | 이전 커밋과 달라지거나 사라진 소스 파일의 속성 등록. 소스 파일 비교 단계가 실행 | 실패 (비교) |
+| `enum-string-change` | 소스 파일(`.cpp`와 헤더)의 enum 문자열 테이블에서 사라지거나 다른 값을 가리키게 된 문자열. 소스 파일 비교 단계가 실행 | 실패 (비교) |
+| `signal-name-change` | 소스 파일에 등록되어 있다가 사라지거나 이름이 바뀐 시그널. 소스 파일 비교 단계가 실행 | 실패 (비교) |
+| `action-name-change` | 소스 파일에 등록되어 있다가 사라지거나 이름이 바뀐 액션. 소스 파일 비교 단계가 실행 | 실패 (비교) |
 
 ## 5. 결과와 대응
 
@@ -347,12 +354,12 @@ dali-core를 install한 뒤에는 기준 커밋의 헤더가 컴파일되지 않
 
 ### 일부 검사를 경고로 낮추기
 
-기본은 일곱 비교 검사 모두 실패입니다. `ABI_TYPE_DESIGN_CHECK_FAIL_ON`에 실패로
+기본은 열 비교 검사 모두 실패입니다. `ABI_TYPE_DESIGN_CHECK_FAIL_ON`에 실패로
 둘 검사만 적으면 나머지는 경고가 됩니다.
 
 ```sh
 cmake -DABI_TYPE_DESIGN_CHECK_FAIL_ON=member-change,property-index-change ...   # 이 둘만 실패, 나머지는 경고
-cmake -DABI_TYPE_DESIGN_CHECK_FAIL_ON=none ...                                  # 일곱 검사 전부 경고
+cmake -DABI_TYPE_DESIGN_CHECK_FAIL_ON=none ...                                  # 열 검사 전부 경고
 ```
 
 - 경고는 `파일:줄: warning: [검사 이름] 메시지` 형태이고 `make`는 성공합니다.

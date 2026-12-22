@@ -67,8 +67,9 @@ dali-adaptor and dali-ui. When it changes here, change the other two copies.
 
 ## Before the Change Is Reported as Done
 
-- When a header under `dali/public-api/`, or a property registration in a
-  `.cpp` file, was added or changed, run this from the root of this
+- When a header under `dali/public-api/` was added or changed, or a `.cpp`
+  file or a header in which a property, a signal or an action is registered
+  or a table of enum strings is written, run this from the root of this
   repository:
 
       scripts/check-abi-safe-type-design.py
