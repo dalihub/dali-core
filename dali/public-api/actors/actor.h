@@ -792,6 +792,9 @@ public:
        * @note Set to LayoutDirection::INHERIT to inherit the direction from the parent. Getting this property returns
        *       the direction set on the actor and may be LayoutDirection::INHERIT; use GetEffectiveLayoutDirection()
        *       to get the resolved direction actually used for layout.
+       * @note A root layer has no parent. Set to LayoutDirection::INHERIT, which is its default, it uses the default
+       *       layout direction (e.g. that of the system language) and follows it when it changes. Set to
+       *       LayoutDirection::LEFT_TO_RIGHT or LayoutDirection::RIGHT_TO_LEFT, it keeps that direction.
        */
       LAYOUT_DIRECTION,
 
@@ -891,7 +894,7 @@ public:
   using EffectiveVisibilityChangedSignalType = Signal<void(Actor, bool)>;                       ///< Signal type of EffectiveVisibilityChangedSignalType. @SINCE_2_3.22
   using OnSceneVisibilityChangedSignalType   = Signal<void(Actor, bool)>;                       ///< Called when the actor's on-scene visibility changes. @SINCE_2_5.44
   using LayoutDirectionChangedSignalType     = Signal<void(Actor, LayoutDirection::Type)>;      ///< Layout direction changes signal type. @SINCE_1_2.60
-  using LanguageChangedSignalType            = Signal<void(Actor, StringView)>;                 ///< Language changed signal type. @SINCE_3_0.5
+  using LanguageChangedSignalType            = Signal<void(Actor, StringView)>;                 ///< Language changed signal type. @SINCE_3_0.6
 
   /**
    * @brief The language value that makes an actor follow the language of its parent.
@@ -900,7 +903,7 @@ public:
    * does for SetLayoutDirection(). GetLanguage() returns this value when the actor has no explicit language.
    * The value is an empty string, so SetLanguage("") has the same effect.
    *
-   * @SINCE_3_0.5
+   * @SINCE_3_0.6
    */
   static constexpr const char* INHERIT_LANGUAGE = "";
 
@@ -2257,6 +2260,7 @@ public:
    * @brief Sets the layout direction.
    * @param[in] layoutDirection The layout direction. Set to LayoutDirection::INHERIT to inherit from the parent.
    * @pre The actor has been initialized.
+   * @note A root layer set to LayoutDirection::INHERIT uses the default layout direction. See Actor::Property::LAYOUT_DIRECTION.
    * @see GetEffectiveLayoutDirection()
    * @see Actor::Property::LAYOUT_DIRECTION
    * @SINCE_2_5.30
@@ -2293,7 +2297,7 @@ public:
    * compared as strings, so "ko_KR" and "ko_KR.UTF-8" are different values; use the form of the default language
    * (see GetEffectiveLanguage()) so that the same language compares equal.
    *
-   * @SINCE_3_0.5
+   * @SINCE_3_0.6
    * @param[in] language The language, or INHERIT_LANGUAGE to follow the parent again
    * @pre The actor has been initialized.
    * @note Setting the language does not change the layout direction.
@@ -2311,7 +2315,7 @@ public:
   /**
    * @brief Gets the explicit language set on this actor.
    *
-   * @SINCE_3_0.5
+   * @SINCE_3_0.6
    * @return The language set with SetLanguage(), or INHERIT_LANGUAGE (an empty string) if the actor follows its parent
    * @pre The actor has been initialized.
    * @note To get the language actually used, use GetEffectiveLanguage(). The relation is the same as between
@@ -2326,7 +2330,7 @@ public:
    * language if there is none. Root layers and actors that are not on a scene follow the same rule.
    * The default language (e.g. "ko_KR") is set by the platform; it is an empty string until it is set.
    *
-   * @SINCE_3_0.5
+   * @SINCE_3_0.6
    * @return The effective language
    * @pre The actor has been initialized.
    * @see GetLanguage()
@@ -3176,7 +3180,7 @@ public: // Signals
    * language differ from the last notified one. It is not emitted on removal from a parent, nor for the first
    * default language.
    *
-   * @SINCE_3_0.5
+   * @SINCE_3_0.6
    * @return The signal to connect to
    * @pre The Actor has been initialized.
    */

@@ -433,6 +433,29 @@ int UtcDaliAnyNegativeGet(void)
   END_TEST;
 }
 
+int UtcDaliAnyAssertAlways(void)
+{
+  TestApplication application;
+  tet_infoline("Test AssertAlways() throws DaliException carrying the given message.");
+
+  const char* message  = "UtcDaliAnyAssertAlways message";
+  bool        asserted = false;
+  try
+  {
+    Any::AssertAlways(message);
+  }
+  catch(Dali::DaliException& e)
+  {
+    DALI_TEST_PRINT_ASSERT(e);
+    asserted = true;
+    DALI_TEST_EQUALS(e.location, message, TEST_LOCATION);
+    DALI_TEST_EQUALS(e.condition, "", TEST_LOCATION);
+  }
+  DALI_TEST_CHECK(asserted);
+
+  END_TEST;
+}
+
 int UtcDaliAnyReferenceCheck(void)
 {
   gRefCount = 0;

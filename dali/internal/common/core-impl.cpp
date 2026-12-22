@@ -375,6 +375,30 @@ void Core::SetDefaultLanguage(Dali::StringView language)
   mActorLanguageTable->SetDefaultLanguage(value);
 }
 
+void Core::SetDefaultLayoutDirection(LayoutDirection::Type direction)
+{
+  if(direction != LayoutDirection::LEFT_TO_RIGHT && direction != LayoutDirection::RIGHT_TO_LEFT)
+  {
+    DALI_LOG_ERROR("Invalid default layout direction [%d] is ignored\n", static_cast<int>(direction));
+    return;
+  }
+
+  // A root layer that inherits always has the default layout direction already.
+  if(direction == mActorLanguageTable->GetDefaultLayoutDirection())
+  {
+    return;
+  }
+  mActorLanguageTable->SetDefaultLayoutDirection(direction);
+
+  // Iterate over a copy: callbacks may add or remove scenes. Each root layer reads the default layout direction
+  // when it is updated, so a change made by a callback is not overwritten with this direction.
+  const SceneContainer scenes(mScenes);
+  for(const auto& scene : scenes)
+  {
+    scene->ApplyDefaultLayoutDirection();
+  }
+}
+
 void Core::QueueEvent(const Integration::Event& event)
 {
   if(mScenes.size() != 0)

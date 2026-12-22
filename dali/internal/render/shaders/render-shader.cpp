@@ -99,8 +99,10 @@ void Shader::ConnectUniformBlock(Render::UniformBlock* uniformBlock)
 
     auto uniformBlockNameHash = uniformBlock->GetHash();
     DALI_ASSERT_DEBUG(mBlocks.find(uniformBlockNameHash) == mBlocks.end() && "Duplicated name of uniform connected!");
-    mBlockNamesHash ^= uniformBlockNameHash;
-    mBlocks.insert(std::make_pair(uniformBlockNameHash, uniformBlock));
+    if(mBlocks.emplace(uniformBlockNameHash, uniformBlock).second)
+    {
+      mBlockNamesHash ^= uniformBlockNameHash;
+    }
   }
 }
 
@@ -110,8 +112,12 @@ void Shader::DisconnectUniformBlock(Render::UniformBlock* uniformBlock)
   {
     auto uniformBlockNameHash = uniformBlock->GetHash();
     DALI_ASSERT_DEBUG(mBlocks.find(uniformBlockNameHash) != mBlocks.end() && "Unconnected uniform disconnect!");
-    mBlockNamesHash ^= uniformBlockNameHash;
-    mBlocks.erase(uniformBlockNameHash);
+    auto connectedBlock = mBlocks.find(uniformBlockNameHash);
+    if(connectedBlock != mBlocks.end() && connectedBlock->second == uniformBlock)
+    {
+      mBlockNamesHash ^= uniformBlockNameHash;
+      mBlocks.erase(connectedBlock);
+    }
   }
 }
 

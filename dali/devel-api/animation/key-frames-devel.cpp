@@ -23,6 +23,26 @@ namespace DALI_NAMESPACE
 {
 namespace DevelKeyFrames
 {
+KeyFrames Clone(const KeyFrames& keyFrames)
+{
+  if(!keyFrames)
+  {
+    return KeyFrames();
+  }
+
+  const auto& source          = GetImplementation(keyFrames);
+  KeyFrames   clonedKeyFrames = KeyFrames::New();
+  const auto  keyFrameCount   = source.GetKeyFrameCount();
+  for(std::size_t index = 0u; index < keyFrameCount; ++index)
+  {
+    float           progress;
+    Property::Value value;
+    source.GetKeyFrame(index, progress, value);
+    clonedKeyFrames.Add(progress, value);
+  }
+  return clonedKeyFrames;
+}
+
 std::size_t GetKeyFrameCount(KeyFrames keyFrames)
 {
   return GetImplementation(keyFrames).GetKeyFrameCount();

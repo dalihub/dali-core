@@ -96,6 +96,19 @@ protected:
    */
   virtual ~FrameCallbackInterface();
 
+private:
+  /**
+   * @brief Copy constructor is not supported.
+   * @SINCE_3_0.5
+   */
+  FrameCallbackInterface(const FrameCallbackInterface&) = delete;
+
+  /**
+   * @brief Copy assignment is not supported.
+   * @SINCE_3_0.5
+   */
+  FrameCallbackInterface& operator=(const FrameCallbackInterface&) = delete;
+
 public:
   /// @cond internal
   class Impl;

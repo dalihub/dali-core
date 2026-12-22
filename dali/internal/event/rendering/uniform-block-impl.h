@@ -77,6 +77,23 @@ public:
    */
   void DisconnectFromShader(Shader* shader);
 
+  /**
+   * @brief Remove a destroyed shader from the connection list.
+   *
+   * The shader is already being destroyed, so no disconnect message is sent.
+   * @param[in] shader The shader being destroyed.
+   */
+  void ForgetDestroyedShader(Shader* shader);
+
+  /**
+   * @brief Get the number of shaders connected to this block.
+   * @return The number of connected shaders.
+   */
+  size_t GetConnectedShaderCount() const
+  {
+    return mShaderContainer.size();
+  }
+
 public:
   /**
    * @brief Be connected to the shader.

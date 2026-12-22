@@ -29,6 +29,18 @@ namespace DevelKeyFrames
 using ValueConvertor = Property::Value (*)(const Property::Value& input);
 
 /**
+ * @brief Creates an independent copy of a KeyFrames object.
+ *
+ * The key frame progress and values are copied in their original order.
+ * Unlike copying a KeyFrames handle, changing either object after cloning
+ * does not change the other. An empty input handle produces an empty handle.
+ *
+ * @param[in] keyFrames The KeyFrames object to copy
+ * @return A new KeyFrames object, or an empty handle if @p keyFrames is empty
+ */
+DALI_CORE_API KeyFrames Clone(const KeyFrames& keyFrames);
+
+/**
  * @brief Get the number of key frames.
  * @param[in] keyFrames The KeyFrames object to perform this operation on
  * @return Total number of key frames

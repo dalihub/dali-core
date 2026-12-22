@@ -2300,6 +2300,15 @@ public:
   bool IsInheritLayoutDirectionEnabled() const;
 
   /**
+   * @brief Sets the default layout direction on this root layer if it inherits its layout direction.
+   *
+   * A root layer has no parent to inherit from, so it uses the default layout direction instead.
+   * Does nothing for an actor that is not a root layer.
+   * @see Dali::Integration::Core::SetDefaultLayoutDirection()
+   */
+  void ApplyDefaultLayoutDirection();
+
+  /**
    * @brief Sets the explicit language of the actor.
    * @param[in] language The language; an empty string clears the explicit language
    * @see Dali::Actor::SetLanguage()

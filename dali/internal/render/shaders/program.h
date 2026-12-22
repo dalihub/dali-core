@@ -148,6 +148,17 @@ public:
   bool GetUniform(const std::string_view& name, Hash hashedName, Hash hashedNameNoArray, Graphics::UniformInfo& out) const;
 
   /**
+   * @brief Find a uniform belonging to a particular block.
+   * @param[in] name Name of the uniform.
+   * @param[in] hashedName Hash of the full name.
+   * @param[in] hashedNameNoArray Hash of the name without an array index.
+   * @param[in] blockIndex Index of the required block, or uint32_t(-1) for any block.
+   * @param[out] out Matching uniform information.
+   * @return True if the uniform is found in the requested block.
+   */
+  bool GetUniformInBlock(const std::string_view& name, Hash hashedName, Hash hashedNameNoArray, uint32_t blockIndex, Graphics::UniformInfo& out) const;
+
+  /**
    * Retrieves default uniform
    * @param[in] defaultUniformIndex index of the uniform
    * @return Valid pointer to the UniformInfo object or nullptr

@@ -137,6 +137,9 @@ void Scene::Initialize(const Graphics::RenderTargetCreateInfo& createInfo,
   // up to the root layer, and down through other children unnecessarily.
   mRootLayer->SetResizePolicy(ResizePolicy::FIXED, Dimension::ALL_DIMENSIONS);
 
+  // The root layer inherits its layout direction, so it starts with the default layout direction.
+  ApplyDefaultLayoutDirection();
+
   // Create the default camera actor first; this is needed by the RenderTaskList
   // The default camera attributes and position is such that children of the default layer,
   // can be positioned at (0,0) and be at the top-left of the viewport.
@@ -265,6 +268,14 @@ RenderTaskList& Scene::GetRenderTaskList() const
 Dali::Layer Scene::GetRootLayer() const
 {
   return Dali::Layer(mRootLayer.Get());
+}
+
+void Scene::ApplyDefaultLayoutDirection()
+{
+  if(mRootLayer)
+  {
+    mRootLayer->ApplyDefaultLayoutDirection();
+  }
 }
 
 Dali::Layer Scene::GetOverlayLayer()
