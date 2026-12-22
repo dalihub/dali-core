@@ -65,7 +65,8 @@ namespace Log
 namespace
 {
 constexpr const char* DISABLE_LOG_ENVIRONMENT_VARIABLE = "DALI_LOG_DISABLE";
-void                  FormatPrintToStandardOutput(DebugPriority priority, const char* format, va_list args)
+
+void FormatPrintToStandardOutput(DebugPriority priority, const char* format, va_list args)
 {
   static const bool logDisabled = IsLogDisabled();
 
@@ -88,6 +89,10 @@ void                  FormatPrintToStandardOutput(DebugPriority priority, const 
         case DebugPriority::INFO:
         {
           fprintf(stdout, "%.*s", bufferLength, buffer);
+
+          // stdout is fully buffered unless it is a terminal, but stderr is never buffered.
+          // Flush, so that the messages of the two streams come out in the order they were logged.
+          fflush(stdout);
           break;
         }
         case DebugPriority::WARNING:
