@@ -24,6 +24,7 @@
 // INTERNAL INCLUDES
 #include <dali/devel-api/common/vector-wrapper.h>
 #include <dali/integration-api/core-enumerations.h>
+#include <dali/public-api/actors/actor-enumerations.h>
 #include <dali/public-api/common/dali-common.h>
 #include <dali/public-api/common/dali-string-view.h>
 #include <dali/public-api/math/rect.h>
@@ -310,6 +311,21 @@ public:
    * @param[in] language The default language, e.g. "ko_KR"
    */
   void SetDefaultLanguage(StringView language);
+
+  // Layout direction
+
+  /**
+   * @brief Sets the default layout direction, which each root layer that inherits its layout direction uses.
+   *
+   * A root layer has no parent. While its Actor::Property::LAYOUT_DIRECTION is LayoutDirection::INHERIT, which it
+   * is unless the application sets it, it uses this direction and passes it to its descendants that inherit, and
+   * Actor::LayoutDirectionChangedSignal() is emitted on each actor whose direction changes. A root layer set to
+   * LayoutDirection::LEFT_TO_RIGHT or LayoutDirection::RIGHT_TO_LEFT keeps that direction.
+   * The default layout direction is LayoutDirection::LEFT_TO_RIGHT until this is called. Any other value is ignored.
+   * Multi-threading note: this method should be called from the main thread.
+   * @param[in] direction The default layout direction: LayoutDirection::LEFT_TO_RIGHT or LayoutDirection::RIGHT_TO_LEFT
+   */
+  void SetDefaultLayoutDirection(LayoutDirection::Type direction);
 
   /**
    * Queue an event with Core.

@@ -32,7 +32,8 @@ namespace DALI_NAMESPACE
 namespace Internal
 {
 /**
- * @brief Stores the explicit languages and the language changed signals of the actors, and the default language.
+ * @brief Stores the explicit languages and the language changed signals of the actors, the default language and
+ * the default layout direction.
  *
  * Owned by Core and used on the event thread only. An actor marks its entries with Actor::HasExplicitLanguage()
  * and Actor::HasLanguageSignal(), so Actor does not grow. Languages are uniqued ConstStrings; an empty language
@@ -136,6 +137,24 @@ public:
   void SetDefaultLanguage(ConstString language);
 
   /**
+   * @brief Gets the default layout direction, which a root layer that inherits its layout direction uses.
+   * @return The default layout direction; LayoutDirection::LEFT_TO_RIGHT before the first SetDefaultLayoutDirection()
+   */
+  LayoutDirection::Type GetDefaultLayoutDirection() const
+  {
+    return mDefaultLayoutDirection;
+  }
+
+  /**
+   * @brief Stores the default layout direction. The root layers are not updated here.
+   * @param[in] direction LayoutDirection::LEFT_TO_RIGHT or LayoutDirection::RIGHT_TO_LEFT
+   */
+  void SetDefaultLayoutDirection(LayoutDirection::Type direction)
+  {
+    mDefaultLayoutDirection = direction;
+  }
+
+  /**
    * @brief Removes the entries of an actor being destroyed.
    * @param[in] actor The actor
    */
@@ -198,11 +217,12 @@ private:
   ActorLanguageTable& operator=(const ActorLanguageTable&) = delete;
 
 private:
-  std::unordered_map<const Actor*, ConstString> mExplicitLanguages;              ///< Explicit language of each actor, never empty
-  std::unordered_map<Actor*, SignalEntry>       mSignalEntries;                  ///< Signal and language last notified of each actor
-  ConstString                                   mDefaultLanguage;                ///< The default language
-  uint32_t                                      mDifferentLastNotifiedCount{0u}; ///< Signals whose language last notified differs from mDefaultLanguage
-  bool                                          mDefaultLanguageReceived{false}; ///< Whether a non-empty default language has been received
+  std::unordered_map<const Actor*, ConstString> mExplicitLanguages;                                      ///< Explicit language of each actor, never empty
+  std::unordered_map<Actor*, SignalEntry>       mSignalEntries;                                          ///< Signal and language last notified of each actor
+  ConstString                                   mDefaultLanguage;                                        ///< The default language
+  uint32_t                                      mDifferentLastNotifiedCount{0u};                         ///< Signals whose language last notified differs from mDefaultLanguage
+  bool                                          mDefaultLanguageReceived{false};                         ///< Whether a non-empty default language has been received
+  LayoutDirection::Type                         mDefaultLayoutDirection{LayoutDirection::LEFT_TO_RIGHT}; ///< The default layout direction
 };
 
 } // namespace Internal
