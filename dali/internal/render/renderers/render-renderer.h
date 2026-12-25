@@ -637,7 +637,8 @@ private:
   Renderer& operator=(const Renderer& rhs);
 
   /**
-   * Builds a uniform map based on the index of the cached location in the Program.
+   * @brief Builds the cached uniform mappings for a node and program.
+   * @note Node mappings take precedence over collected renderer and shader mappings.
    * @param[in] node The node using the renderer
    * @param[in] program The shader program on which to set the uniforms.
    *

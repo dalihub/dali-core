@@ -6211,3 +6211,56 @@ int utcDaliRendererPartialUpdateUpdateAreaExtents(void)
 
   END_TEST;
 }
+
+int UtcDaliRendererUniformMapMergePrecedence(void)
+{
+  TestApplication application;
+  Shader          shader   = Shader::New("VertexSource", "FragmentSource");
+  Geometry        geometry = CreateQuadGeometry();
+  Renderer        renderer = Renderer::New(geometry, shader);
+  Actor           actor    = Actor::New();
+  actor.AddRenderer(renderer);
+  actor.SetProperty(Actor::Property::SIZE, Vector2(100.0f, 100.0f));
+  application.GetScene().Add(actor);
+  auto& gl = application.GetGlAbstraction();
+
+  // Start with a shader-only map, then rebuild it with interleaved names and overrides.
+  shader.RegisterProperty("uUniform3", Color::BLUE);
+  shader.RegisterProperty("uUniform1", Color::BLUE);
+  shader.RegisterProperty("uFadeColor", Color::BLUE);
+  shader.RegisterProperty("uUniform2", Color::BLUE);
+  application.SendNotification();
+  application.Render(0);
+
+  Vector4 value;
+  DALI_TEST_CHECK(gl.GetUniformValue<Vector4>("uUniform2", value));
+  DALI_TEST_EQUALS(value, Color::BLUE, TEST_LOCATION);
+
+  renderer.RegisterProperty("uUniform2", Color::RED);
+  renderer.RegisterProperty("uFadeProgress", 0.75f);
+  renderer.RegisterProperty("uFadeColor", Color::RED);
+  actor.RegisterProperty("uFadeColor", Color::GREEN);
+  actor.RegisterProperty("uUniform3", Color::GREEN);
+  const Vector3 nodeValue(1.0f, 2.0f, 3.0f);
+  actor.RegisterProperty("uCustom3", nodeValue);
+  application.SendNotification();
+  application.Render(0);
+
+  // Unique names from all three maps survive. For duplicates, node > renderer > shader.
+  DALI_TEST_CHECK(gl.GetUniformValue<Vector4>("uUniform1", value));
+  DALI_TEST_EQUALS(value, Color::BLUE, TEST_LOCATION);
+  DALI_TEST_CHECK(gl.GetUniformValue<Vector4>("uUniform2", value));
+  DALI_TEST_EQUALS(value, Color::RED, TEST_LOCATION);
+  DALI_TEST_CHECK(gl.GetUniformValue<Vector4>("uUniform3", value));
+  DALI_TEST_EQUALS(value, Color::GREEN, TEST_LOCATION);
+  DALI_TEST_CHECK(gl.GetUniformValue<Vector4>("uFadeColor", value));
+  DALI_TEST_EQUALS(value, Color::GREEN, TEST_LOCATION);
+  float progress = 0.0f;
+  DALI_TEST_CHECK(gl.GetUniformValue<float>("uFadeProgress", progress));
+  DALI_TEST_EQUALS(progress, 0.75f, TEST_LOCATION);
+  Vector3 custom;
+  DALI_TEST_CHECK(gl.GetUniformValue<Vector3>("uCustom3", custom));
+  DALI_TEST_EQUALS(custom, nodeValue, TEST_LOCATION);
+
+  END_TEST;
+}

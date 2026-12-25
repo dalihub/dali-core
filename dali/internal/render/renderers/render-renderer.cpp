@@ -821,56 +821,49 @@ std::size_t Renderer::BuildUniformIndexMap(const SceneGraph::NodeDataProvider& n
     // Reset shader pointer
     mShaderChanged = false;
 
-    const uint32_t mapCount     = uniformMap.Count();
-    const uint32_t mapNodeCount = uniformMapNode.Count();
+    auto& mappings = mUniformIndexMaps[renderItemMapIndex];
+    mappings.clear();
+    mappings.reserve(uniformMap.Count() + uniformMapNode.Count());
 
-    mUniformIndexMaps[renderItemMapIndex].clear(); // Clear contents, but keep memory if we don't change size
-    mUniformIndexMaps[renderItemMapIndex].resize(mapCount + mapNodeCount);
-
-    // Copy uniform map into mUniformIndexMap
-    uint32_t mapIndex = 0;
-    for(; mapIndex < mapCount; ++mapIndex)
+    /**
+     * @brief Appends the selected property and its uniform lookup metadata.
+     * @param[in] mapping The mapping with the highest precedence for this name.
+     */
+    auto AppendMapping = [&mappings](const SceneGraph::UniformPropertyMapping& mapping)
     {
-      mUniformIndexMaps[renderItemMapIndex][mapIndex].propertyValue          = uniformMap.mUniformMap[mapIndex].propertyPtr;
-      mUniformIndexMaps[renderItemMapIndex][mapIndex].uniformName            = uniformMap.mUniformMap[mapIndex].uniformName;
-      mUniformIndexMaps[renderItemMapIndex][mapIndex].uniformNameHash        = uniformMap.mUniformMap[mapIndex].uniformNameHash;
-      mUniformIndexMaps[renderItemMapIndex][mapIndex].uniformNameHashNoArray = uniformMap.mUniformMap[mapIndex].uniformNameHashNoArray;
-      mUniformIndexMaps[renderItemMapIndex][mapIndex].arrayIndex             = uniformMap.mUniformMap[mapIndex].arrayIndex;
-    }
+      auto& uniform                  = mappings.emplace_back();
+      uniform.propertyValue          = mapping.propertyPtr;
+      uniform.uniformName            = mapping.uniformName;
+      uniform.uniformNameHash        = mapping.uniformNameHash;
+      uniform.uniformNameHashNoArray = mapping.uniformNameHashNoArray;
+      uniform.arrayIndex             = mapping.arrayIndex;
+    };
 
-    if(mapNodeCount > 0u)
+    // Both inputs use the same name order. A node mapping replaces an equal collected name.
+    auto       collected = uniformMap.mUniformMap.Begin();
+    const auto end       = uniformMap.mUniformMap.End();
+    if(nodePtr)
     {
-      const auto& nodeMapContainer = uniformMapNode.GetUniformMapContainer();
-
-      for(const auto& nodeUniformMap : nodeMapContainer)
+      const SceneGraph::UniformMap::ConstStringComparator compare;
+      for(const auto& nodeMapping : uniformMapNode.GetUniformMapContainer())
       {
-        const auto& uniformName      = nodeUniformMap.first;
-        const auto& propertyMappings = nodeUniformMap.second;
-
-        bool found(false);
-        for(uint32_t i = 0; i < mapCount; ++i)
+        while(collected != end && compare(collected->uniformName, nodeMapping.first))
         {
-          if(mUniformIndexMaps[renderItemMapIndex][i].uniformName == uniformName)
-          {
-            mUniformIndexMaps[renderItemMapIndex][i].propertyValue = propertyMappings.propertyPtr;
-            found                                                  = true;
-            break;
-          }
+          AppendMapping(*collected);
+          ++collected;
         }
-
-        if(!found)
+        if(collected != end && collected->uniformName == nodeMapping.first)
         {
-          mUniformIndexMaps[renderItemMapIndex][mapIndex].propertyValue          = propertyMappings.propertyPtr;
-          mUniformIndexMaps[renderItemMapIndex][mapIndex].uniformName            = uniformName;
-          mUniformIndexMaps[renderItemMapIndex][mapIndex].uniformNameHash        = propertyMappings.uniformNameHash;
-          mUniformIndexMaps[renderItemMapIndex][mapIndex].uniformNameHashNoArray = propertyMappings.uniformNameHashNoArray;
-          mUniformIndexMaps[renderItemMapIndex][mapIndex].arrayIndex             = propertyMappings.arrayIndex;
-          ++mapIndex;
+          ++collected;
         }
+        AppendMapping(nodeMapping.second);
       }
     }
 
-    mUniformIndexMaps[renderItemMapIndex].resize(mapIndex);
+    for(; collected != end; ++collected)
+    {
+      AppendMapping(*collected);
+    }
   }
   return renderItemMapIndex;
 }

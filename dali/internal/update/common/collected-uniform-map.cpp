@@ -17,69 +17,53 @@
 // CLASS HEADER
 #include <dali/internal/update/common/collected-uniform-map.h>
 
-// INTERNAL HEADERS
-#include <dali/devel-api/common/hash.h>
-#include <dali/internal/render/data-providers/uniform-map-data-provider.h>
-
-// EXTERNAL HEADERS
-#include <algorithm>
-
-namespace DALI_NAMESPACE
+namespace DALI_NAMESPACE::Internal::SceneGraph
 {
-namespace Internal
+void CollectedUniformMap::Collect(const UniformMap& rendererMap, const UniformMap* shaderMap)
 {
-namespace SceneGraph
-{
-void CollectedUniformMap::AddMappings(const UniformMap& uniformMap)
-{
-  // Iterate thru uniformMap.
-  // Any maps that aren't in localMap should be added in a single step
+  const auto rendererCount = rendererMap.Count();
+  const auto shaderCount   = shaderMap ? shaderMap->Count() : 0u;
+  mUniformMap.Clear();
+  mUniformMap.Reserve(rendererCount + shaderCount);
+  ++mChangeCounter;
 
-  // keep a static vector to avoid temporary heap allocation.
-  // As this function gets called only from update thread we don't have to
-  // make it thread safe (so no need to keep a thread_local variable).
-  static Dali::Vector<UniformPropertyMapping> newUniformMappings;
-
-  newUniformMappings.Clear();
-
-  if(uniformMap.Count() > 0u)
+  // Empty maps may have no backing container.
+  if(rendererCount == 0u && shaderCount == 0u)
   {
-    auto& uniformMapContainer = uniformMap.GetUniformMapContainer();
+    return;
+  }
 
-    for(const auto& uniformMapItem : uniformMapContainer)
+  if(rendererCount == 0u || shaderCount == 0u)
+  {
+    const auto& source = rendererCount ? rendererMap : *shaderMap;
+    for(const auto& entry : source.GetUniformMapContainer())
     {
-      const auto& uniformName      = uniformMapItem.first;
-      const auto& propertyMappings = uniformMapItem.second;
-
-      bool found = false;
-
-      for(UniformMap::SizeType j = 0, jCount = static_cast<UniformMap::SizeType>(mUniformMap.Count()); j < jCount; ++j)
-      {
-        if(mUniformMap[j].uniformName == uniformName)
-        {
-          found = true;
-          break;
-        }
-      }
-
-      if(!found)
-      {
-        newUniformMappings.PushBack(propertyMappings);
-      }
+      mUniformMap.PushBack(entry.second);
     }
+    return;
+  }
 
-    if(newUniformMappings.Count() > 0)
+  const auto&                             shaderMappings = shaderMap->GetUniformMapContainer();
+  auto                                    shader         = shaderMappings.begin();
+  const UniformMap::ConstStringComparator compare;
+  for(const auto& renderer : rendererMap.GetUniformMapContainer())
+  {
+    while(shader != shaderMappings.end() && compare(shader->first, renderer.first))
     {
-      mUniformMap.Reserve(mUniformMap.Count() + newUniformMappings.Count());
-
-      for(UniformMap::SizeType i = 0, iCount = static_cast<UniformMap::SizeType>(newUniformMappings.Count()); i < iCount; ++i)
-      {
-        mUniformMap.PushBack(newUniformMappings[i]);
-      }
+      mUniformMap.PushBack(shader->second);
+      ++shader;
     }
+    if(shader != shaderMappings.end() && shader->first == renderer.first)
+    {
+      ++shader;
+    }
+    mUniformMap.PushBack(renderer.second);
+  }
+
+  for(; shader != shaderMappings.end(); ++shader)
+  {
+    mUniformMap.PushBack(shader->second);
   }
 }
 
-} // namespace SceneGraph
-} // namespace Internal
-} //namespace DALI_NAMESPACE
+} // namespace DALI_NAMESPACE::Internal::SceneGraph

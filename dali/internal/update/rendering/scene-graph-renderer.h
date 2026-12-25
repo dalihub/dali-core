@@ -517,9 +517,8 @@ public:
   [[nodiscard]] bool HasRenderCallback() const;
 
   /**
-   * Merge shader uniform map into renderer uniform map if any of the
-   * maps have changed.  Only update uniform map if added to render
-   * instructions.
+   * @brief Collects renderer and shader uniforms in name order when mappings change.
+   * @note Renderer properties take precedence over shader properties with the same name.
    */
   void UpdateUniformMap();
 

@@ -758,24 +758,7 @@ void Renderer::UpdateUniformMap()
 {
   if(mRegenerateUniformMap)
   {
-    CollectedUniformMap& localMap = mCollectedUniformMap;
-    localMap.Clear();
-
-    const UniformMap& rendererUniformMap = PropertyOwner::GetUniformMap();
-
-    auto size = rendererUniformMap.Count();
-    if(mShader)
-    {
-      size += mShader->GetUniformMap().Count();
-    }
-
-    localMap.Reserve(size);
-    localMap.AddMappings(rendererUniformMap);
-    if(mShader)
-    {
-      localMap.AddMappings(mShader->GetUniformMap());
-    }
-    localMap.UpdateChangeCounter();
+    mCollectedUniformMap.Collect(PropertyOwner::GetUniformMap(), mShader ? &mShader->GetUniformMap() : nullptr);
 
     mRegenerateUniformMap = false;
     SetUpdated(true);
