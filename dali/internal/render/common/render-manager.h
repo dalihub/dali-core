@@ -159,10 +159,10 @@ public:
   void AddTexture(OwnerKeyType<Render::Texture>& textureKeyPointer);
 
   /**
-   * Removes a texture from the render manager
-   * @param[in] texture The texture to remove
+   * @brief Destroys the texture resources and defers deletion until rendering finishes.
+   * @param[in] textureKey The texture to remove.
    */
-  void RemoveTexture(const Render::TextureKey& texture);
+  void RemoveTexture(const Render::TextureKey& textureKey);
 
   /**
    * Sets the updated flag of a texture
