@@ -1356,8 +1356,8 @@ int UtcDaliUniformBlockDistinctLayoutsWithSameHash(void)
   auto&           graphics = application.GetGraphicsController();
   application.GetGlAbstraction().SetUniformBufferOffsetAlignment(512u);
 
-  // On little-endian platforms the first two offset bytes hash identically:
-  // 0 * 33 + 132 == 4 * 33 + 0. The array strides are identical.
+  // On little-endian platforms the first two bytes of the resolved offsets hash identically:
+  // 16 * 33 + 132 == 20 * 33 + 0 after adding the 16-byte array stride.
   constexpr uint32_t firstOffset = 0x8400u;
   constexpr uint32_t blockSize   = firstOffset + 32u;
   graphics.AddCustomUniformBlock(TestGraphicsReflection::TestUniformBlockInfo{
@@ -1403,5 +1403,46 @@ int UtcDaliUniformBlockDistinctLayoutsWithSameHash(void)
   DALI_TEST_CHECK(CheckLayout(second, 4u, 16u, 7.0f));
   DALI_TEST_CHECK(CheckLayout(third, 8u, 280u, 9.0f));
   DALI_TEST_CHECK(CheckLayout(fourth, 4u, 16u, 11.0f));
+  END_TEST;
+}
+
+int UtcDaliUniformBlockDifferentPropertiesAtSameOffset(void)
+{
+  TestApplication application;
+  auto&           graphics = application.GetGraphicsController();
+  application.GetGlAbstraction().SetUniformBufferOffsetAlignment(512u);
+  graphics.AddCustomUniformBlock(TestGraphicsReflection::TestUniformBlockInfo{
+    "Shared", 0, 0, 16u, {{"uFirst", Graphics::UniformClass::UNIFORM, 0, 0, {0u}, {1u}, 0u, Property::Type::FLOAT, 0u, 0u}}});
+
+  UniformBlock block  = UniformBlock::New("Shared");
+  Shader       first  = Shader::New(VertexSource, FragmentSource);
+  Shader       second = Shader::New(FragmentSource, VertexSource);
+  DALI_TEST_CHECK(block.ConnectToShader(first));
+  DALI_TEST_CHECK(block.ConnectToShader(second));
+  Geometry geometry = CreateQuadGeometry();
+  Renderer renderer = Renderer::New(geometry, first);
+  Actor    actor    = Actor::New();
+  actor.SetProperty(Actor::Property::SIZE, Vector2(100.0f, 100.0f));
+  actor.AddRenderer(renderer);
+  application.GetScene().Add(actor);
+
+  // Start with no mappings, then invalidate the empty layout.
+  application.SendNotification();
+  application.Render(0);
+  block.RegisterProperty("uFirst", 3.0f);
+  block.RegisterProperty("uSecond", 7.0f);
+  application.SendNotification();
+  application.Render(0);
+  const auto& binding = graphics.mLastUniformBinding;
+  DALI_TEST_CHECK(binding.buffer && binding.buffer->memory.size() >= binding.offset + 16u);
+  DALI_TEST_EQUALS(*reinterpret_cast<const float*>(binding.buffer->memory.data() + binding.offset), 3.0f, TEST_LOCATION);
+
+  // Each program resolves one property at byte zero, but the sources differ.
+  graphics.mCustomUniformBlocks[0].members[0].name = "uSecond";
+  renderer.SetShader(second);
+  application.SendNotification();
+  application.Render(0);
+  DALI_TEST_CHECK(binding.buffer && binding.buffer->memory.size() >= binding.offset + 16u);
+  DALI_TEST_EQUALS(*reinterpret_cast<const float*>(binding.buffer->memory.data() + binding.offset), 7.0f, TEST_LOCATION);
   END_TEST;
 }

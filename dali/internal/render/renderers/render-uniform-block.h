@@ -22,6 +22,7 @@
 
 // INTERNAL INCLUDES
 #include <dali/devel-api/common/hash.h>
+#include <dali/internal/render/renderers/resolved-uniform.h>
 #include <dali/internal/render/shaders/program.h> ///< for Program::LifecycleObserver
 #include <dali/internal/update/common/property-owner.h>
 
@@ -64,6 +65,11 @@ public:
     return mNameHash;
   }
 
+  /**
+   * @brief Write the current property values for a cached layout.
+   * @param[in] programIndex Index returned by GetProgramIndex().
+   * @param[in] ubo Destination uniform buffer view.
+   */
   void WriteUniforms(ProgramIndex programIndex, UniformBufferView& ubo);
 
   /**
@@ -84,41 +90,15 @@ public: // From Program::LifecycleObserver
   void ProgramDestroyed(const Program* program) override;
 
 private:
-  // Copy of Render::Renderer::UniformIndexMap;
   using Hash = std::size_t;
-  struct UniformIndexMap
-  {
-    enum class State : uint8_t
-    {
-      INITIALIZE_REQUIRED,
-      INITIALIZED,
-      NOT_USED,
-    };
-    ConstString              uniformName;            ///< The uniform name
-    const PropertyInputImpl* propertyValue{nullptr}; ///< The property value
-    Hash                     uniformNameHash{0u};
-    Hash                     uniformNameHashNoArray{0u};
-    int32_t                  arrayIndex{-1}; ///< The array index
 
-    uint32_t arrayElementStride{0u}; ///< The stride for element of an array (0 - tightly packed)
-    uint32_t matrixStride{0u};       ///< The stride for a matrix row
-
-    uint32_t uniformOffset{0u};
-    State    state{State::INITIALIZE_REQUIRED};
-  };
-
-  void WriteDynUniform(const PropertyInputImpl* propertyValue,
-                       UniformIndexMap&         uniform,
-                       UniformBufferView&       ubo);
-
-private:
   std::string mName;
   const Hash  mNameHash{0u};
 
   /** Map to index of mUniformIndexMaps per each programs */
   std::unordered_map<const Program*, ProgramIndex> mProgramToUniformIndexMap;
 
-  using UniformIndexMappings = std::vector<UniformIndexMap>;
+  using UniformIndexMappings = std::vector<ResolvedUniform>;
   std::vector<UniformIndexMappings>                   mUniformIndexMaps;
   std::unordered_map<Hash, std::vector<ProgramIndex>> mLayoutIndices; ///< Layout hash to candidate indices.
 };

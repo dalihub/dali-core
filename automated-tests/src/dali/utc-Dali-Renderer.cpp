@@ -6293,3 +6293,44 @@ int UtcDaliRendererUniformReflectionHashCollision(void)
   DALI_TEST_EQUALS(value, Color::BLUE, TEST_LOCATION);
   END_TEST;
 }
+
+int UtcDaliRendererResolvedUniformCache(void)
+{
+  TestApplication application;
+  auto&           graphics = application.GetGraphicsController();
+  application.GetGlAbstraction().SetUniformBufferOffsetAlignment(512u);
+  graphics.AddCustomUniformBlock(TestGraphicsReflection::TestUniformBlockInfo{
+    "Weights", 0, 0, 48u, {{"uWeight", Graphics::UniformClass::UNIFORM, 0, 0, {16u}, {1u}, 2u, Property::Type::FLOAT, 16u, 0u}}});
+
+  Shader   shader   = Shader::New("VertexSource", "FragmentSource");
+  Geometry geometry = CreateQuadGeometry();
+  Renderer renderer = Renderer::New(geometry, shader);
+  Actor    actor    = Actor::New();
+  actor.AddRenderer(renderer);
+  actor.SetProperty(Actor::Property::SIZE, Vector2(100.0f, 100.0f));
+  application.GetScene().Add(actor);
+
+  // Neither mapping should produce a write, even on subsequent frames.
+  renderer.RegisterProperty("uMissing", 1.0f);
+  renderer.RegisterProperty("uWeight[-1]", 9.0f);
+  application.SendNotification();
+  application.Render(0);
+  application.SendNotification();
+  application.Render(0);
+  const auto& binding = graphics.mLastUniformBinding;
+  DALI_TEST_CHECK(binding.buffer && binding.buffer->memory.size() >= binding.offset + 48u);
+  DALI_TEST_EQUALS(*reinterpret_cast<const float*>(binding.buffer->memory.data() + binding.offset), 0.0f, TEST_LOCATION);
+
+  // A mapping change must rebuild an empty cache. Later frames read the live property.
+  auto index = renderer.RegisterProperty("uWeight[1]", 3.0f);
+  application.SendNotification();
+  application.Render(0);
+  DALI_TEST_CHECK(binding.buffer && binding.buffer->memory.size() >= binding.offset + 48u);
+  DALI_TEST_EQUALS(*reinterpret_cast<const float*>(binding.buffer->memory.data() + binding.offset + 32u), 3.0f, TEST_LOCATION);
+  renderer.SetProperty(index, 7.0f);
+  application.SendNotification();
+  application.Render(0);
+  DALI_TEST_CHECK(binding.buffer && binding.buffer->memory.size() >= binding.offset + 48u);
+  DALI_TEST_EQUALS(*reinterpret_cast<const float*>(binding.buffer->memory.data() + binding.offset + 32u), 7.0f, TEST_LOCATION);
+  END_TEST;
+}
