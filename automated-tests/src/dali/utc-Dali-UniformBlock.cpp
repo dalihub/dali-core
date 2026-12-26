@@ -1349,3 +1349,59 @@ int UtcDaliUniformBlockConnectToShaderConstructorArray(void)
 
   END_TEST;
 }
+
+int UtcDaliUniformBlockDistinctLayoutsWithSameHash(void)
+{
+  TestApplication application;
+  auto&           graphics = application.GetGraphicsController();
+  application.GetGlAbstraction().SetUniformBufferOffsetAlignment(512u);
+
+  // On little-endian platforms the first two offset bytes hash identically:
+  // 0 * 33 + 132 == 4 * 33 + 0. The array strides are identical.
+  constexpr uint32_t firstOffset = 0x8400u;
+  constexpr uint32_t blockSize   = firstOffset + 32u;
+  graphics.AddCustomUniformBlock(TestGraphicsReflection::TestUniformBlockInfo{
+    "Shared", 0, 0, blockSize, {{"uValue", Graphics::UniformClass::UNIFORM, 0, 0, {firstOffset}, {1u}, 2u, Property::Type::FLOAT, 16u, 0u}}});
+  UniformBlock block  = UniformBlock::New("Shared");
+  auto         index  = block.RegisterProperty("uValue[1]", 4.0f);
+  Shader       first  = Shader::New(VertexSource, FragmentSource);
+  Shader       second = Shader::New(FragmentSource, VertexSource);
+  Shader       third  = Shader::New(VertexSource, VertexSource);
+  Shader       fourth = Shader::New(FragmentSource, FragmentSource);
+  DALI_TEST_CHECK(block.ConnectToShader(first));
+  DALI_TEST_CHECK(block.ConnectToShader(second));
+  DALI_TEST_CHECK(block.ConnectToShader(third));
+  DALI_TEST_CHECK(block.ConnectToShader(fourth));
+
+  Geometry geometry = CreateQuadGeometry();
+  Renderer renderer = Renderer::New(geometry, first);
+  Actor    actor    = Actor::New();
+  actor.SetProperty(Actor::Property::SIZE, Vector2(100.0f, 100.0f));
+  actor.AddRenderer(renderer);
+  application.GetScene().Add(actor);
+  application.SendNotification();
+  application.Render(0);
+
+  const auto& binding = graphics.mLastUniformBinding;
+  DALI_TEST_CHECK(binding.buffer != nullptr);
+  DALI_TEST_CHECK(binding.buffer->memory.size() >= binding.offset + blockSize);
+  DALI_TEST_EQUALS(*reinterpret_cast<const float*>(binding.buffer->memory.data() + binding.offset + firstOffset + 16u), 4.0f, TEST_LOCATION);
+
+  auto& member = graphics.mCustomUniformBlocks[0].members[0];
+  // After the second layout creates the index, miss with a third layout and reuse the second.
+  const auto CheckLayout = [&](Shader& shader, uint32_t offset, uint32_t stride, float value)
+  {
+    member.offsets[0]    = offset;
+    member.elementStride = stride;
+    renderer.SetShader(shader);
+    block.SetProperty(index, value);
+    application.SendNotification();
+    application.Render(0);
+    return binding.buffer && binding.buffer->memory.size() >= binding.offset + blockSize &&
+           *reinterpret_cast<const float*>(binding.buffer->memory.data() + binding.offset + offset + stride) == value;
+  };
+  DALI_TEST_CHECK(CheckLayout(second, 4u, 16u, 7.0f));
+  DALI_TEST_CHECK(CheckLayout(third, 8u, 280u, 9.0f));
+  DALI_TEST_CHECK(CheckLayout(fourth, 4u, 16u, 11.0f));
+  END_TEST;
+}

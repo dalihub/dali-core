@@ -529,7 +529,7 @@ Program* Renderer::PrepareProgram(const SceneGraph::RenderInstruction& instructi
             mSharedUboCache.reset(new SharedUniformBlockCache());
           }
           mSharedUboCache->RegisterSharedUniformBlock(instruction.mRenderPassTag, i, program, sharedUniformBlock);
-          mSharedUniformBufferViewContainer->RegisterSharedUniformBlockAndPrograms(*program, *(iter->second), programRequirements.blockSize[i], programRequirements.blockSizeAligned[i]);
+          mSharedUniformBufferViewContainer->RegisterSharedUniformBlockAndPrograms(*program, *sharedUniformBlock, i);
         }
       }
     }
@@ -927,7 +927,7 @@ void Renderer::WriteUniformBuffer(
           // If this block IS shared, Get uboView from SharedUniformBufferViewContainer,
           // which all uniform values are written already.
           // Write GPU buffer and offset to unfirom buffer bindings.
-          auto sharedUniformBufferViewPtr = mSharedUniformBufferViewContainer->GetSharedUniformBlockBufferView(*program, *sharedUniformBlock);
+          auto sharedUniformBufferViewPtr = mSharedUniformBufferViewContainer->GetSharedUniformBlockBufferView(*program, *sharedUniformBlock, i);
 
           DALI_ASSERT_ALWAYS(sharedUniformBufferViewPtr && "SharedUniformBufferView not exist!");
 

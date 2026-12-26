@@ -17,6 +17,9 @@
  * limitations under the License.
  */
 
+// EXTERNAL INCLUDES
+#include <unordered_map>
+
 // INTERNAL INCLUDES
 #include <dali/devel-api/common/hash.h>
 #include <dali/internal/render/shaders/program.h> ///< for Program::LifecycleObserver
@@ -63,7 +66,13 @@ public:
 
   void WriteUniforms(ProgramIndex programIndex, UniformBufferView& ubo);
 
-  ProgramIndex GetProgramIndex(const Program& program);
+  /**
+   * @brief Find or cache the uniform write layout for a connected program.
+   * @param[in] program Program using this block.
+   * @param[in] blockIndex Index of this block in the program reflection.
+   * @return Index shared by programs with identical write layouts.
+   */
+  ProgramIndex GetProgramIndex(const Program& program, uint32_t blockIndex);
 
 protected: // From SceneGraph::PropertyOwner
   void OnMappingChanged() override;
@@ -110,7 +119,8 @@ private:
   std::unordered_map<const Program*, ProgramIndex> mProgramToUniformIndexMap;
 
   using UniformIndexMappings = std::vector<UniformIndexMap>;
-  std::vector<UniformIndexMappings> mUniformIndexMaps;
+  std::vector<UniformIndexMappings>                   mUniformIndexMaps;
+  std::unordered_map<Hash, std::vector<ProgramIndex>> mLayoutIndices; ///< Layout hash to candidate indices.
 };
 } // namespace Render
 

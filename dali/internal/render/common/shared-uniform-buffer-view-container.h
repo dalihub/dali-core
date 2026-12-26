@@ -43,12 +43,12 @@ class UniformBufferView;
  * @code
  * // Frame begin
  * for each program :
- *   RegisterSharedUniformBlockAndPrograms(program, uniformBlock, blockSize);
+ *   RegisterSharedUniformBlockAndPrograms(program, uniformBlock, blockIndex);
  *
  * Initialize(uboManager); ///< Write uniformBlock's uniforms here.
  *
  * for each renderer :
- *   GetSharedUniformBlockBufferView(program, uniformBlock);
+ *   GetSharedUniformBlockBufferView(program, uniformBlock, blockIndex);
  *
  * Finalize();
  * // Frame end
@@ -79,12 +79,11 @@ public:
    * @post Initialize() should be called at the end of register.
    *
    * @param[in] program Program who using shared uniform block
-   * @param[in] sharedUniformBlock UniformBlock who has the uniform informations.
-   * @param[in] blockSize Size of uniform block.
-   * @param[in] blockSizeAligned Aligned size of uniform block.
+   * @param[in] sharedUniformBlock Shared block connected to the program.
+   * @param[in] blockIndex Index of the shared block in the program reflection.
    * @return True if new program registered into shared uniform blocks. False if we can reuse previous registered program.
    */
-  bool RegisterSharedUniformBlockAndPrograms(const Program& program, Render::UniformBlock& sharedUniformBlock, uint32_t blockSize, uint32_t blockSizeAligned);
+  bool RegisterSharedUniformBlockAndPrograms(const Program& program, Render::UniformBlock& sharedUniformBlock, uint32_t blockIndex);
 
   /**
    * @brief Total aligned block sizes for registered uniform block and programs.
@@ -104,10 +103,11 @@ public:
    * @brief Get UniformBufferView for pair of program and shared uniform blocks.
    *
    * @param[in] program Program who using shared uniform block
-   * @param[in] sharedUniformBlock UniformBlock who has the uniform informations.
+   * @param[in] sharedUniformBlock Shared block connected to the program.
+   * @param[in] blockIndex Index of the shared block in the program reflection.
    * @return Pointer of shared uniform block's UniformBufferView (not owned)
    */
-  Render::UniformBufferView* GetSharedUniformBlockBufferView(const Program& program, Render::UniformBlock& sharedUniformBlock) const;
+  Render::UniformBufferView* GetSharedUniformBlockBufferView(const Program& program, Render::UniformBlock& sharedUniformBlock, uint32_t blockIndex) const;
 
   /**
    * @brief Release all UniformBufferView and registered shared uniform blocks infomations.
