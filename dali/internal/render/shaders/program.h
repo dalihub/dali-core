@@ -154,7 +154,7 @@ public:
    * @param[in] hashedNameNoArray Hash of the name without an array index.
    * @param[in] blockIndex Index of the required block, or uint32_t(-1) for any block.
    * @param[out] out Matching uniform information.
-   * @return True if the uniform is found in the requested block.
+   * @return True for a matching uniform with a valid index, false otherwise.
    */
   bool GetUniformInBlock(const std::string_view& name, Hash hashedName, Hash hashedNameNoArray, uint32_t blockIndex, Graphics::UniformInfo& out) const;
 
@@ -230,13 +230,14 @@ public:
   struct ReflectionUniformInfo
   {
     size_t                hashValue{0};
-    bool                  hasCollision{false};
     Graphics::UniformInfo uniformInfo{};
   };
 
   /**
-   * Build optimized shader reflection of uniforms
-   * @param graphicsReflection The graphics reflection
+   * @brief Build the uniform lookup table and buffer requirements.
+   * @param[in] graphicsReflection The graphics reflection.
+   * @param[in] uniformBufferManager Manager providing buffer alignment requirements.
+   * @param[in] sharedUniformBlockContainer Shared uniform blocks for this shader.
    */
   void BuildRequirements(const Graphics::Reflection& graphicsReflection, Render::UniformBufferManager& uniformBufferManager, const SceneGraph::Shader::UniformBlockContainer& sharedUniformBlockContainer);
 
@@ -285,7 +286,7 @@ private:                                                                        
 
   using UniformReflectionContainer = std::vector<ReflectionUniformInfo>;
 
-  UniformReflectionContainer mReflection{};                ///< Contains reflection build per program
+  UniformReflectionContainer mReflection{};                ///< Uniforms and samplers stably sorted by name hash
   UniformReflectionContainer mReflectionDefaultUniforms{}; ///< Contains default uniforms
 
   UniformBlockMemoryRequirements mUniformBlockMemoryRequirements; ///< Memory requirements per each block, block 0 = standalone/emulated

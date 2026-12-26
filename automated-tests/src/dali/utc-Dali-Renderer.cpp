@@ -20,6 +20,7 @@
 // EXTERNAL INCLUDES
 #include <dali/devel-api/actors/actor-devel.h>
 #include <dali/devel-api/actors/actor-enumerations-devel.h>
+#include <dali/devel-api/common/hash.h>
 #include <dali/devel-api/object/property-map-devel.h>
 #include <dali/devel-api/rendering/renderer-devel.h>
 #include <dali/devel-api/signals/render-callback.h>
@@ -6262,5 +6263,33 @@ int UtcDaliRendererUniformMapMergePrecedence(void)
   DALI_TEST_CHECK(gl.GetUniformValue<Vector3>("uCustom3", custom));
   DALI_TEST_EQUALS(custom, nodeValue, TEST_LOCATION);
 
+  END_TEST;
+}
+
+int UtcDaliRendererUniformReflectionHashCollision(void)
+{
+  TestApplication application;
+  DALI_TEST_CHECK(CalculateHash(std::string_view("uAb")) == CalculateHash(std::string_view("uBA")));
+  std::vector<UniformData> customUniforms{{"uAb", Property::VECTOR4}, {"uBA", Property::VECTOR4}};
+  application.GetGraphicsController().AddCustomUniforms(customUniforms);
+
+  Shader   shader   = Shader::New("VertexSource", "FragmentSource");
+  Geometry geometry = CreateQuadGeometry();
+  Renderer renderer = Renderer::New(geometry, shader);
+  renderer.RegisterProperty("uAb", Color::RED);
+  renderer.RegisterProperty("uBA", Color::BLUE);
+  Actor actor = Actor::New();
+  actor.AddRenderer(renderer);
+  actor.SetProperty(Actor::Property::SIZE, Vector2(100.0f, 100.0f));
+  application.GetScene().Add(actor);
+  application.SendNotification();
+  application.Render(0);
+
+  auto&   gl = application.GetGlAbstraction();
+  Vector4 value;
+  DALI_TEST_CHECK(gl.GetUniformValue<Vector4>("uAb", value));
+  DALI_TEST_EQUALS(value, Color::RED, TEST_LOCATION);
+  DALI_TEST_CHECK(gl.GetUniformValue<Vector4>("uBA", value));
+  DALI_TEST_EQUALS(value, Color::BLUE, TEST_LOCATION);
   END_TEST;
 }
