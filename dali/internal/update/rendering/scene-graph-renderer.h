@@ -114,6 +114,9 @@ public:
    */
   ~Renderer() override;
 
+  Renderer(const Renderer&)            = delete; ///< Deleted copy constructor.
+  Renderer& operator=(const Renderer&) = delete; ///< Deleted copy assignment operator.
+
   /**
    * Overriden delete operator
    * Deletes the renderer from its global memory pool

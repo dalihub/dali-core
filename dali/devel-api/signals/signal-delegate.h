@@ -137,6 +137,9 @@ private:
      */
     ~CallbackBaseFunctor();
 
+    CallbackBaseFunctor(const CallbackBaseFunctor&)            = delete; ///< Deleted copy constructor.
+    CallbackBaseFunctor& operator=(const CallbackBaseFunctor&) = delete; ///< Deleted copy assignment operator.
+
   private:
     CallbackBase* mCallback; ///< Stores (and owns) the callback to be called on execution.
   };

@@ -317,6 +317,9 @@ public:
   void RequestRenderTaskReorderRecursively();
 
 private:
+  ActorParentImpl(const ActorParentImpl&)            = delete; ///< Deleted copy constructor.
+  ActorParentImpl& operator=(const ActorParentImpl&) = delete; ///< Deleted copy assignment operator.
+
   /**
    * @brief Adds a child Actor to this ActorParent, optionally at a specific sibling position.
    *

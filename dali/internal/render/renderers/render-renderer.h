@@ -844,6 +844,9 @@ private:
       }
     }
 
+    SharedUniformBlockCache(const SharedUniformBlockCache&)            = delete; ///< Deleted copy constructor.
+    SharedUniformBlockCache& operator=(const SharedUniformBlockCache&) = delete; ///< Deleted copy assignment operator.
+
     void RegisterSharedUniformBlock(uint32_t renderpassTag, uint32_t uniformBlockIndex, const Program* program, Render::UniformBlock* uniformBlock)
     {
       if(mCount < CACHE_CREATE_THRESHOLD)

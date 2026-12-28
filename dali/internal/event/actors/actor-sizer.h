@@ -86,9 +86,9 @@ public:
   ~ActorSizer();
 
   // Remove default constructor, copy constructor and assignment operator
-  ActorSizer()                            = delete;
-  ActorSizer(const ActorSizer&)           = delete;
-  ActorSizer& operator=(const ActorSizer) = delete;
+  ActorSizer()                             = delete;
+  ActorSizer(const ActorSizer&)            = delete;
+  ActorSizer& operator=(const ActorSizer&) = delete;
 
   ///@copydoc Actor::SetSizerModeFactor
   void SetSizeModeFactor(const Vector3& factor);
