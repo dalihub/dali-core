@@ -52,12 +52,21 @@ struct IdHash
 {
   size_t operator()(const InterfaceId& id) const noexcept
   {
-    size_t value = 2166136261u;
-    for(auto byte : id)
+    // InterfaceId is already hashed values by UUID generator.
+    // XOR folding is enough to generate a hash value for unordered_map.
+    static_assert(InterfaceId{}.size() % sizeof(size_t) == 0u,
+                  "InterfaceId size must be a multiple of sizeof(size_t)");
+
+    size_t result = 0u;
+
+    for(size_t i = 0u; i < id.size(); i += sizeof(size_t))
     {
-      value = (value ^ byte) * 16777619u;
+      size_t value;
+      std::memcpy(&value, id.data() + i, sizeof(size_t));
+      result ^= value;
     }
-    return value;
+
+    return result;
   }
 };
 
@@ -209,12 +218,12 @@ InterfacePtrAccess::InterfaceReference::InterfaceReference() noexcept
 }
 
 InterfacePtrAccess::InterfaceReference::InterfaceReference(const BaseHandle& owner, const uint8_t (&id)[16])
-: mOwner(owner),
-  mInterface(ResolveInterface(mOwner, id))
+: mOwner(),
+  mInterface(ResolveInterface(owner, id))
 {
-  if(!mInterface)
+  if(DALI_LIKELY(mInterface))
   {
-    mOwner.Reset();
+    mOwner = owner;
   }
 }
 
