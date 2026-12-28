@@ -171,7 +171,7 @@ my $opt_envfile="setenv";
 my $opt_setenv=0;
 my $opt_help=0;
 my $opt_man=0;
-my $opt_vk_version="1.3.296.0";
+my $opt_vk_version="1.4.370.0";
 my $opt_vulkan=undef;
 my $opt_usd=0;
 
@@ -255,17 +255,33 @@ sub in_dali_env
 
 ################################################################################
 
+# @brief Write the shell environment for the DALi installation and its SDK.
 sub create_setenv
 {
-    # Setup vulkan environment if necessary
+    # Use the installed SDK version when regenerating setenv without --vulkan.
+    my $vulkan_version=$opt_vk_version;
+    if(!defined($opt_vulkan) && open(my $vulkan_pc, "<", "$install_path/lib/pkgconfig/vulkan.pc"))
+    {
+        while(my $line=<$vulkan_pc>)
+        {
+            if($line =~ /^Version:\s*(\d+(?:\.\d+)+)\s*$/)
+            {
+                $vulkan_version=$1;
+                last;
+            }
+        }
+        close($vulkan_pc);
+    }
+
     my $vulkan_env="";
-    my $potential_setenv_path="${root_path}/vulkan/${opt_vk_version}/setup-env.sh";
+    my $potential_setenv_path="${root_path}/vulkan/${vulkan_version}/setup-env.sh";
     if(defined($opt_vulkan) || -e $potential_setenv_path)
     {
         $vulkan_env=<<"EOF";
-export VULKAN_VERSION=${opt_vk_version}
+export VULKAN_VERSION=${vulkan_version}
 export VULKAN_ROOT=${root_path}/vulkan/\${VULKAN_VERSION}
-. \${VULKAN_ROOT}/setup-env.sh
+. "\${VULKAN_ROOT}/setup-env.sh"
+export LD_LIBRARY_PATH="\${VULKAN_SDK}/lib\${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"
 EOF
     }
 
@@ -333,6 +349,7 @@ sub untar_archive
     system('tar','-xf',"/tmp/$archive", '--checkpoint=5000', '--checkpoint-action=ttyout=.');
 }
 
+# @brief Install the selected Vulkan SDK and write its pkg-config files.
 sub install_vulkan
 {
     if(defined($opt_vulkan))
@@ -353,10 +370,16 @@ sub install_vulkan
         open($fh, ">", "$install_path/lib/pkgconfig/vulkan.pc") || die "Can't open vulkan.pc for writing: $!\n";
 
         $vulkan_install_path .= "/${opt_vk_version}";
+        # Newer SDKs package the loader separately from the shader tools.
+        my $vulkan_libdir='${prefix}/lib';
+        if(-f "${vulkan_install_path}/x86_64/lib/VulkanLoader/lib/libvulkan.so")
+        {
+            $vulkan_libdir .= "/VulkanLoader/lib";
+        }
         print $fh <<"EOF";
 prefix=${vulkan_install_path}/x86_64
 exec_prefix=${vulkan_install_path}/x86_64
-libdir=\${prefix}/lib
+libdir=${vulkan_libdir}
 includedir=\${prefix}/include
 
 Name: Vulkan-Loader
@@ -369,6 +392,12 @@ EOF
         close($fh);
 
         open($fh, ">", "$install_path/lib/pkgconfig/glslang.pc") || die "Can't open glslang.pc for writing: $!\n";
+        my $spirv_remapper="";
+        if(-f "${vulkan_install_path}/x86_64/lib/libSPVRemapper.a" ||
+           -f "${vulkan_install_path}/x86_64/lib/libSPVRemapper.so")
+        {
+            $spirv_remapper=" -lSPVRemapper";
+        }
         print $fh <<"EOF";
 prefix=${vulkan_install_path}/x86_64
 exec_prefix=${vulkan_install_path}/x86_64
@@ -378,7 +407,7 @@ includedir=\${prefix}/include
 Name: glslang
 Description: OpenGL and OpenGL ES shader front end and validator
 Version: ${opt_vk_version}
-Libs: -L\${libdir} -lglslang -lOSDependent -lSPVRemapper -lshaderc -lshaderc_combined
+Libs: -L\${libdir} -lglslang -lOSDependent${spirv_remapper} -lshaderc -lshaderc_combined
 Cflags: -I\${includedir}
 EOF
         close($fh);
