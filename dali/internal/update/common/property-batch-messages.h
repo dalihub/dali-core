@@ -97,6 +97,9 @@ public:
     delete[] mEntries;
   }
 
+  PropertyBatchMessage(const PropertyBatchMessage&)            = delete; ///< Deleted copy constructor.
+  PropertyBatchMessage& operator=(const PropertyBatchMessage&) = delete; ///< Deleted copy assignment operator.
+
   /**
    * @brief Process the message in the update thread.
    *

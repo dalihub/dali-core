@@ -138,6 +138,9 @@ struct MessageQueue::Impl
     }
   }
 
+  Impl(const Impl&)            = delete; ///< Deleted copy constructor.
+  Impl& operator=(const Impl&) = delete; ///< Deleted copy assignment operator.
+
   void DeleteBufferContents(MessageBuffer* buffer)
   {
     for(MessageBuffer::Iterator iter = buffer->Begin(); iter.IsValid(); iter.Next())

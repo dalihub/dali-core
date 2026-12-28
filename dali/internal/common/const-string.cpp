@@ -47,6 +47,10 @@ public:
       delete[] page;
     }
   }
+
+  ArenaAllocator(const ArenaAllocator&)            = delete; ///< Deleted copy constructor.
+  ArenaAllocator& operator=(const ArenaAllocator&) = delete; ///< Deleted copy assignment operator.
+
   char* Allocate(uint32_t size, uint32_t alignment)
   {
     uintptr_t mask          = alignment - 1;
@@ -152,6 +156,9 @@ public:
   {
     free(mTable);
   }
+
+  StringPool(const StringPool&)            = delete; ///< Deleted copy constructor.
+  StringPool& operator=(const StringPool&) = delete; ///< Deleted copy assignment operator.
 
   static StringPool& Instance()
   {

@@ -76,6 +76,9 @@ public:
   GestureDetectorContainer& GetGestureDetectorContainer(GestureType::Value type);
 
 private:
+  ActorGestureData(const ActorGestureData&)            = delete; ///< Deleted copy constructor.
+  ActorGestureData& operator=(const ActorGestureData&) = delete; ///< Deleted copy assignment operator.
+
   /**
    * Helper to retrieve the appropriate container type.
    * @param[in] type The container type required.
