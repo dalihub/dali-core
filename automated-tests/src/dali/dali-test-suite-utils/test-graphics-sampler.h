@@ -57,10 +57,11 @@ public:
   static uint32_t GetTexParamHash(TestGlAbstraction& glAbstraction, GLuint target, GLenum pname);
 
 public:
-  static std::map<uint32_t, GLint> mParamCache;
-
   TestGlAbstraction&          mGlAbstraction;
   Graphics::SamplerCreateInfo mCreateInfo;
+
+private:
+  static std::map<uint32_t, GLint> mParamCache;
 };
 
 } //namespace DALI_NAMESPACE
