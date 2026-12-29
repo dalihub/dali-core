@@ -3089,3 +3089,32 @@ int UtcDaliCameraActorConstraintInputProperty(void)
 
   END_TEST;
 }
+
+int UtcDaliCameraActorUpdateAfterRemovingAnotherCamera(void)
+{
+  TestApplication application;
+  CameraActor     first   = CameraActor::New();
+  CameraActor     removed = CameraActor::New();
+  CameraActor     last    = CameraActor::New();
+  application.GetScene().Add(first);
+  application.GetScene().Add(removed);
+  application.GetScene().Add(last);
+  application.SendNotification();
+  application.Render();
+  application.SendNotification();
+  application.Render();
+
+  Matrix firstView = first.GetProperty<Matrix>(CameraActor::Property::VIEW_MATRIX);
+  Matrix lastView  = last.GetProperty<Matrix>(CameraActor::Property::VIEW_MATRIX);
+
+  application.GetScene().Remove(removed);
+  removed.Reset();
+  first.SetProperty(Actor::Property::POSITION_X, 10.0f);
+  last.SetProperty(Actor::Property::POSITION_X, -10.0f);
+  application.SendNotification();
+  application.Render();
+
+  DALI_TEST_CHECK(first.GetProperty<Matrix>(CameraActor::Property::VIEW_MATRIX) != firstView);
+  DALI_TEST_CHECK(last.GetProperty<Matrix>(CameraActor::Property::VIEW_MATRIX) != lastView);
+  END_TEST;
+}

@@ -28,7 +28,6 @@
 // INTERNAL INCLUDES
 #include <dali/devel-api/common/vector-wrapper.h>
 #include <dali/integration-api/core.h>
-#include <dali/integration-api/ordered-set.h>
 #include <dali/integration-api/scene-pre-render-status.h>
 #include <dali/integration-api/trace.h>
 
@@ -39,6 +38,8 @@
 #include <dali/internal/update/render-tasks/scene-graph-camera.h>
 
 #include <dali/internal/common/owner-key-container.h>
+#include <dali/internal/common/owner-unordered-key-set.h>
+#include <dali/internal/common/owner-unordered-set.h>
 
 #include <dali/internal/render/common/render-algorithms.h>
 #include <dali/internal/render/common/render-debug.h>
@@ -258,15 +259,23 @@ struct RenderManager::Impl
     pipelineCache.reset();     // clear now before the program contoller is deleted
   }
 
+  /**
+   * @brief Takes ownership of a render tracker.
+   * @param[in] renderTracker The tracker to add.
+   */
   void AddRenderTracker(Render::RenderTracker* renderTracker)
   {
     DALI_ASSERT_DEBUG(renderTracker != nullptr);
-    mRenderTrackers.PushBack(renderTracker);
+    mRenderTrackers.Insert(renderTracker);
   }
 
+  /**
+   * @brief Deletes a render tracker.
+   * @param[in] renderTracker The tracker to remove.
+   */
   void RemoveRenderTracker(Render::RenderTracker* renderTracker)
   {
-    mRenderTrackers.EraseObject(renderTracker);
+    mRenderTrackers.Erase(renderTracker);
   }
 
   void ClearProgramCache()
@@ -389,15 +398,15 @@ struct RenderManager::Impl
 
   std::unordered_map<SceneGraph::Scene*, FrameBufferRenderItemsPerScene> frameBufferRenderItems;
 
-  std::vector<Render::FrameBuffer*>             pixelReadFrameBufferContainer; ///< List of pixel read frame buffer
-  Integration::OrderedSet<Render::Sampler>      samplerContainer;              ///< List of owned samplers
-  Integration::OrderedSet<Render::FrameBuffer>  frameBufferContainer;          ///< List of owned framebuffers
-  Integration::OrderedSet<Render::VertexBuffer> vertexBufferContainer;         ///< List of owned vertex buffers
-  Integration::OrderedSet<Render::Geometry>     geometryContainer;             ///< List of owned Geometries
-  OwnerKeyContainer<Render::Renderer>           rendererContainer;             ///< List of owned renderers
-  OwnerKeyContainer<Render::Texture>            textureContainer;              ///< List of owned textures
+  std::vector<Render::FrameBuffer*>       pixelReadFrameBufferContainer; ///< List of pixel read frame buffer
+  OwnerUnorderedSet<Render::Sampler>      samplerContainer;              ///< Owned samplers
+  OwnerUnorderedSet<Render::FrameBuffer>  frameBufferContainer;          ///< Owned framebuffers
+  OwnerUnorderedSet<Render::VertexBuffer> vertexBufferContainer;         ///< Owned vertex buffers
+  OwnerUnorderedSet<Render::Geometry>     geometryContainer;             ///< Owned geometries
+  OwnerUnorderedKeySet<Render::Renderer>  rendererContainer;             ///< Owned renderers
+  OwnerUnorderedKeySet<Render::Texture>   textureContainer;              ///< Owned textures
 
-  Integration::OrderedSet<Render::RenderTracker> mRenderTrackers; ///< List of owned render trackers
+  OwnerUnorderedSet<Render::RenderTracker> mRenderTrackers; ///< Owned render trackers
 
   OwnerKeyContainer<Render::Texture>   textureDiscardQueue;     ///< Discarded textures
   OwnerContainer<Render::FrameBuffer*> frameBufferDiscardQueue; ///< Discarded frame buffers
@@ -516,12 +525,12 @@ void RenderManager::AddRenderer(OwnerKeyType<Render::Renderer>& rendererKeyPoint
   // Initialize the renderer as we are now in render thread
   renderer->Initialize(mImpl->graphicsController, mImpl->programController, *(mImpl->uniformBufferManager.get()), *(mImpl->pipelineCache.get()), mImpl->terminatedNativeDrawManager, mImpl->sharedUniformBufferViewContainer);
 
-  mImpl->rendererContainer.PushBack(renderer);
+  mImpl->rendererContainer.Insert(renderer);
 }
 
 void RenderManager::RemoveRenderer(const Render::RendererKey& renderer)
 {
-  mImpl->rendererContainer.EraseKey(renderer);
+  mImpl->rendererContainer.Erase(renderer);
 #if defined(LOW_SPEC_MEMORY_MANAGEMENT_ENABLED)
   mImpl->containerRemovedFlags |= ContainerRemovedFlagBits::RENDERER;
 #endif
@@ -530,12 +539,12 @@ void RenderManager::RemoveRenderer(const Render::RendererKey& renderer)
 void RenderManager::AddSampler(OwnerPointer<Render::Sampler>& sampler)
 {
   sampler->Initialize(mImpl->graphicsController);
-  mImpl->samplerContainer.PushBack(sampler.Release());
+  mImpl->samplerContainer.Insert(sampler.Release());
 }
 
 void RenderManager::RemoveSampler(Render::Sampler* sampler)
 {
-  mImpl->samplerContainer.EraseObject(sampler);
+  mImpl->samplerContainer.Erase(sampler);
 }
 
 void RenderManager::AddTexture(OwnerKeyType<Render::Texture>& textureKeyPointer)
@@ -544,7 +553,7 @@ void RenderManager::AddTexture(OwnerKeyType<Render::Texture>& textureKeyPointer)
   DALI_ASSERT_DEBUG(textureKey && "Trying to add empty texture key");
 
   textureKey->Initialize(mImpl->graphicsController, *this);
-  mImpl->textureContainer.PushBack(textureKey);
+  mImpl->textureContainer.Insert(textureKey);
   mImpl->updatedTextures.PushBack(textureKey);
 }
 
@@ -552,16 +561,13 @@ void RenderManager::RemoveTexture(const Render::TextureKey& textureKey)
 {
   DALI_ASSERT_DEBUG(textureKey && "Trying to remove empty texture key");
 
-  // Find the texture, use std::find so we can do the erase by iterator safely
-  auto iter = std::find(mImpl->textureContainer.Begin(), mImpl->textureContainer.End(), textureKey);
-
-  if(iter != mImpl->textureContainer.End())
+  auto released = mImpl->textureContainer.Release(textureKey);
+  if(released)
   {
-    // Destroy texture.
-    textureKey->Destroy();
+    released->Destroy();
 
-    // Transfer ownership to the discard queue, this keeps the object alive, until the render-thread has finished with it
-    mImpl->textureDiscardQueue.PushBack(mImpl->textureContainer.Release(iter));
+    // Keep the texture alive until OnRenderFinished has run.
+    mImpl->textureDiscardQueue.PushBack(released);
 
 #if defined(LOW_SPEC_MEMORY_MANAGEMENT_ENABLED)
     mImpl->containerRemovedFlags |= ContainerRemovedFlagBits::TEXTURE;
@@ -580,7 +586,7 @@ void RenderManager::SetTextureUpdated(const Render::TextureKey& textureKey)
 void RenderManager::AddFrameBuffer(OwnerPointer<Render::FrameBuffer>& frameBuffer)
 {
   Render::FrameBuffer* frameBufferPtr = frameBuffer.Release();
-  mImpl->frameBufferContainer.PushBack(frameBufferPtr);
+  mImpl->frameBufferContainer.Insert(frameBufferPtr);
   mImpl->updatedFrameBuffers.PushBack(frameBufferPtr);
   frameBufferPtr->Initialize(mImpl->graphicsController, *this);
 }
@@ -589,10 +595,7 @@ void RenderManager::RemoveFrameBuffer(Render::FrameBuffer* frameBuffer)
 {
   DALI_ASSERT_DEBUG(nullptr != frameBuffer);
 
-  // Find the framebuffer, use OrderedSet.Find so we can safely do the erase
-  auto iter = mImpl->frameBufferContainer.Find(frameBuffer);
-
-  if(iter != mImpl->frameBufferContainer.End())
+  if(auto* released = mImpl->frameBufferContainer.Release(frameBuffer))
   {
     for(auto& sceneRenderItems : mImpl->frameBufferRenderItems)
     {
@@ -602,7 +605,7 @@ void RenderManager::RemoveFrameBuffer(Render::FrameBuffer* frameBuffer)
     frameBuffer->Destroy();
 
     // Transfer ownership to the discard queue, this keeps the object alive, until the render-thread has finished with it
-    mImpl->frameBufferDiscardQueue.PushBack(mImpl->frameBufferContainer.Release(iter));
+    mImpl->frameBufferDiscardQueue.PushBack(released);
   }
 }
 
@@ -644,22 +647,22 @@ void RenderManager::SurfaceReplaced(SceneGraph::Scene* scene)
 
 void RenderManager::AddVertexBuffer(OwnerPointer<Render::VertexBuffer>& vertexBuffer)
 {
-  mImpl->vertexBufferContainer.PushBack(vertexBuffer.Release());
+  mImpl->vertexBufferContainer.Insert(vertexBuffer.Release());
 }
 
 void RenderManager::RemoveVertexBuffer(Render::VertexBuffer* vertexBuffer)
 {
-  mImpl->vertexBufferContainer.EraseObject(vertexBuffer);
+  mImpl->vertexBufferContainer.Erase(vertexBuffer);
 }
 
 void RenderManager::AddGeometry(OwnerPointer<Render::Geometry>& geometry)
 {
-  mImpl->geometryContainer.PushBack(geometry.Release());
+  mImpl->geometryContainer.Insert(geometry.Release());
 }
 
 void RenderManager::RemoveGeometry(Render::Geometry* geometry)
 {
-  mImpl->geometryContainer.EraseObject(geometry);
+  mImpl->geometryContainer.Erase(geometry);
 }
 
 void RenderManager::AddRenderTracker(Render::RenderTracker* renderTracker)

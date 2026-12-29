@@ -21,12 +21,12 @@
 // EXTERNAL INCLUDES
 #include <dali/devel-api/common/set-wrapper.h>
 #include <algorithm>
+#include <unordered_set>
 
 #if defined(LOW_SPEC_MEMORY_MANAGEMENT_ENABLED)
 #include <dali/devel-api/common/map-wrapper.h>
 #else
 #include <unordered_map>
-#include <unordered_set>
 #endif
 
 // INTERNAL INCLUDES
@@ -34,6 +34,7 @@
 #include <dali/integration-api/trace.h>
 
 #include <dali/internal/common/owner-key-container.h>
+#include <dali/internal/common/owner-unordered-set.h>
 
 #include <dali/internal/event/animation/animation-playlist.h>
 #include <dali/internal/event/common/notification-manager.h>
@@ -352,7 +353,7 @@ struct UpdateManager::Impl
 #endif
   NodeIdMap nodeIdMap; ///< A container of nodes map by id.
 
-  Vector<Camera*> cameras; ///< A container of cameras. Note : these cameras are owned by Impl::nodes.
+  std::unordered_set<Camera*> cameras; ///< Non-owning references to cameras in nodes.
 
   OwnerContainer<PropertyOwner*> customObjects; ///< A container of owned objects (with custom properties)
 
@@ -364,7 +365,7 @@ struct UpdateManager::Impl
   OwnerContainer<Animation*>            animations;            ///< A container of owned animations
   OwnerContainer<PropertyNotification*> propertyNotifications; ///< A container of owner property notifications.
   OwnerKeyContainer<Renderer>           renderers;             ///< A container of owned renderers
-  OwnerContainer<TextureSet*>           textureSets;           ///< A container of owned texture sets
+  OwnerUnorderedSet<TextureSet>         textureSets;           ///< A container of owned texture sets
   OwnerContainer<Shader*>               shaders;               ///< A container of owned shaders
   OwnerContainer<Render::UniformBlock*> uniformBlocks;         ///< A container of owned uniformBlocks
 
@@ -614,24 +615,14 @@ void UpdateManager::AddCamera(Camera* camera)
 {
   DALI_LOG_INFO(gLogFilter, Debug::General, "[%x] AddCamera\n", camera);
 
-  mImpl->cameras.PushBack(camera);
+  mImpl->cameras.insert(camera);
 }
 
 void UpdateManager::RemoveCamera(Camera* camera)
 {
   DALI_LOG_INFO(gLogFilter, Debug::General, "[%x] RemoveCamera\n", camera);
 
-  // Find the camera and remove it from list of cameras
-  Vector<Camera*>::Iterator iter    = mImpl->cameras.Begin();
-  Vector<Camera*>::Iterator endIter = mImpl->cameras.End();
-  for(; iter != endIter; ++iter)
-  {
-    if((*iter) == camera)
-    {
-      mImpl->cameras.Erase(iter);
-      break;
-    }
-  }
+  mImpl->cameras.erase(camera);
 }
 
 void UpdateManager::AddObject(OwnerPointer<PropertyOwner>& object)
@@ -894,12 +885,12 @@ void UpdateManager::SetPanGestureProcessor(PanGesture* panGestureProcessor)
 void UpdateManager::AddTextureSet(OwnerPointer<TextureSet>& textureSet)
 {
   textureSet->SetRenderManagerDispatcher(&mImpl->renderManagerDispatcher);
-  mImpl->textureSets.PushBack(textureSet.Release());
+  mImpl->textureSets.Insert(textureSet.Release());
 }
 
 void UpdateManager::RemoveTextureSet(TextureSet* textureSet)
 {
-  mImpl->textureSets.EraseObject(textureSet);
+  mImpl->textureSets.Erase(textureSet);
 #if defined(LOW_SPEC_MEMORY_MANAGEMENT_ENABLED)
   mImpl->containerRemovedFlags |= ContainerRemovedFlagBits::TEXTURE_SET;
 #endif
@@ -1281,7 +1272,7 @@ uint32_t UpdateManager::Update(float    elapsedSeconds,
       oss << "c:" << mImpl->customObjects.Size() << ",";
       oss << "a:" << mImpl->animations.Size() << ",";
       oss << "r:" << mImpl->renderers.Size() << ",";
-      oss << "t:" << mImpl->textureSets.Size() << ",";
+      oss << "t:" << mImpl->textureSets.Count() << ",";
       oss << "s:" << mImpl->shaders.Size() << "]"; });
 
     DALI_TIME_CHECKER_SCOPE(gTimeCheckerFilter, "DALI_UPDATE_INTERNAL");
