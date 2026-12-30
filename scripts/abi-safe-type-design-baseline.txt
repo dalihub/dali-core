@@ -1,0 +1,44 @@
+# Findings of check-abi-safe-type-design.py in this repository that are accepted.
+#
+# One finding per line: <check> <path> <symbol>  # reason
+#
+# An entry is either a recorded decision, or a type that was already released
+# when the rule was written and therefore keeps its shape. Give the reason.
+# Do not add an entry to make a new type pass: fix the type, or record why the
+# rule does not apply to it.
+#
+# An entry of a check that compares with an earlier commit accepts one change,
+# and is added in the commit that makes the change. It counts only while the
+# commit that is compared with does not have the entry. After that it accepts
+# nothing, and can be removed.
+#
+# The symbol of such an entry is the name in the reported line. A function
+# has its signature as well, as the line has it in brackets and with _ for
+# each space, such as Actor::SetSize_[void_(float,_float)]: an entry accepts
+# one function, not every function of that name.
+#
+# An entry without a reason, or with a reason that still starts with TODO,
+# accepts nothing.
+
+enum-sentinel dali/public-api/animation/alpha-function.h BuiltinFunction::COUNT  # deprecated in 3.0.5; removed with the deprecated API
+enum-sentinel dali/public-api/object/property.h AccessMode::ACCESS_MODE_COUNT  # decision 2026-12-15: kept, no access mode will be added
+extension-slot dali/public-api/object/property-input.h PropertyInput::banner  # has the extension slot; released before the banner was required
+extension-slot dali/public-api/object/ref-object.h RefObject  # decision 2026-11-16: no slot, the class has nothing to grow
+extension-slot dali/public-api/signals/connection-tracker-interface.h ConnectionTrackerInterface  # released before this rule; a virtual function cannot be added to a released class
+extension-slot dali/public-api/signals/signal-slot-observers.h SignalObserver  # released before this rule; a virtual function cannot be added to a released class
+extension-slot dali/public-api/signals/signal-slot-observers.h SlotObserver  # released before this rule; a virtual function cannot be added to a released class
+extension-slot dali/public-api/update/frame-callback-interface.h FrameCallbackInterface::banner  # has the extension slot; released before the banner was required
+special-members dali/public-api/animation/time-period.h TimePeriod  # released before this rule; a released class keeps its special member functions
+special-members dali/public-api/common/dali-string-view.h StringView  # released before this rule; a released class keeps its special member functions
+special-members dali/public-api/common/shared-ptr.h EnableSharedFromThis  # released before this rule; a released class keeps its special member functions
+special-members dali/public-api/object/indirect-value.h IndirectValue  # released before this rule; a released class keeps its special member functions
+special-members dali/public-api/object/property-input.h PropertyInput  # released before this rule; a released class keeps its special member functions
+special-members dali/public-api/object/property.h Property  # released before this rule; a released class keeps its special member functions
+special-members dali/public-api/object/query-interface.h InterfaceReference  # released before this rule; a released class keeps its special member functions
+special-members dali/public-api/object/ref-object.h RefObject  # released before this rule; a released class keeps its special member functions
+special-members dali/public-api/signals/callback.h CallbackBase  # released before this rule; a released class keeps its special member functions
+special-members dali/public-api/signals/functor-delegate.h FunctorDelegate  # released before this rule; a released class keeps its special member functions
+special-members dali/public-api/signals/signal-slot-observers.h SignalObserver  # released before this rule; a released class keeps its special member functions
+special-members dali/public-api/signals/signal-slot-observers.h SlotObserver  # released before this rule; a released class keeps its special member functions
+std-include dali/public-api/object/any.h <typeinfo>  # DALI_TYPE_ID builds a TypeInfoId from typeid(); released
+std-include dali/public-api/object/property-key.h <sstream>  # unused, but application code relies on it for std::string; removal needs a decision

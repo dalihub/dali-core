@@ -68,6 +68,18 @@ BuildRequires:  python-clang >= 10
 BuildRequires:  clang-devel >= 10
 %endif
 
+# The public headers are checked against the ABI-safe type design rules while
+# building (see build/tizen/abi-type-design-check.cmake). The check needs
+# clang-query 14 or newer, which the clang package has since Tizen 9, so it is
+# on by default from Tizen 9. To build without the check and without clang:
+#   gbs build ... --define "enable_abi_type_design_check 0"
+%if 0%{?tizen_version_major} >= 9
+%{!?enable_abi_type_design_check:%global enable_abi_type_design_check 1}
+%endif
+%if 0%{?enable_abi_type_design_check}
+BuildRequires:  clang
+%endif
+
 %if 0%{?tizen_version_major} >= 3
 BuildRequires:  pkgconfig(libtzplatform-config)
 %endif
@@ -188,6 +200,11 @@ cmake . \
 %endif
       -DENABLE_TRACE=ON \
       -DENABLE_BACKTRACE=ON \
+%if 0%{?enable_abi_type_design_check}
+      -DENABLE_ABI_TYPE_DESIGN_CHECK=ON \
+%else
+      -DENABLE_ABI_TYPE_DESIGN_CHECK=OFF \
+%endif
 %if 0%{?enable_low_spec_memory_management}
       -DENABLE_LOW_SPEC_MEMORY_MANAGEMENT=ON \
 %endif
@@ -279,6 +296,7 @@ end
 %files devel
 %defattr(-,root,root,-)
 %{_bindir}/dali3-invoke-method-generator
+%{_bindir}/dali3-check-abi-safe-type-design
 %{_datadir}/dali3-core/query-interfaces.json
 %{_libdir}/pkgconfig/dali3-core.pc
 %{_includedir}/dali3/dali/public-api/*

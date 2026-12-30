@@ -66,6 +66,7 @@ my @system_packages = (
     "libmagick++-dev",
     "libxml-parser-perl",
     "libuv1-dev",
+    "clang-tools", # clang-query, for the ABI type design check that the build runs
 );
 
 my $ubuntu_version = (split(/\s+/, `lsb_release -d`))[2];

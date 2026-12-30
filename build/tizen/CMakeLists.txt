@@ -168,6 +168,7 @@ IF( ENABLE_PKG_CONFIGURE )
   # @PREFIX@ @EXEC_PREFIX@ @DALI_VERSION@ @LIB_DIR@ @DEV_INCLUDE_PATH@
   SET( DEV_INCLUDE_PATH ${INCLUDE_DIR} )
   SET( INVOKE_METHOD_GENERATOR_NAME ${DALI_TOOL_PREFIX}invoke-method-generator )
+  SET( ABI_TYPE_DESIGN_CHECK_NAME ${DALI_TOOL_PREFIX}check-abi-safe-type-design )
   SET( CORE_PKG_CFG_FILE ${CMAKE_CURRENT_SOURCE_DIR}/${name}.pc )
   CONFIGURE_FILE( ${CMAKE_CURRENT_SOURCE_DIR}/dali-core.pc.in ${CORE_PKG_CFG_FILE} @ONLY )
 ENDIF()
@@ -409,6 +410,10 @@ ENDIF()
 
 INSTALL(PROGRAMS ${INVOKE_METHOD_GENERATOR} DESTINATION ${BIN_DIR} RENAME ${DALI_TOOL_PREFIX}invoke-method-generator)
 
+# The check of the ABI-safe type design rules, for the repositories above this
+# one (see abi-type-design-check.cmake).
+INSTALL(PROGRAMS ${ROOT_SRC_DIR}/scripts/check-abi-safe-type-design.py DESTINATION ${BIN_DIR} RENAME ${DALI_TOOL_PREFIX}check-abi-safe-type-design)
+
 # DALi 2.x names as links to the files above (DALI_LEGACY_ALIASES=ON only).
 dali_legacy_library_alias(${name} dali2-core 2)
 dali_legacy_include_alias(dali)
@@ -508,6 +513,10 @@ VERBATIM
     MESSAGE( WARNING "fastcov.py not found at ${FASTCOV_BIN}, coverage targets will not be available" )
   ENDIF()
 ENDIF()
+
+# Check the public headers against the ABI-safe type design rules while building.
+INCLUDE(${CMAKE_CURRENT_SOURCE_DIR}/abi-type-design-check.cmake)
+dali_abi_type_design_check(${DALI_CORE_PREFIX}abi_type_design_check ${ROOT_SRC_DIR})
 
 IF( ENABLE_LINK_TEST )
   # Linker Test

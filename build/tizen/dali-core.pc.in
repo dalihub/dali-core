@@ -8,6 +8,7 @@ invoke_method_generator=${bindir}/@INVOKE_METHOD_GENERATOR_NAME@
 query_interface_generator=${bindir}/@QUERY_INTERFACE_GENERATOR_NAME@
 query_interface_cmake=${prefix}/share/@name@/DaliQueryInterfaces.cmake
 query_interface_manifest=${prefix}/share/@name@/query-interfaces.json
+abi_type_design_check=${bindir}/@ABI_TYPE_DESIGN_CHECK_NAME@
 
 Name: DALi 3D Engine
 Description: Cross platform 3D Engine
