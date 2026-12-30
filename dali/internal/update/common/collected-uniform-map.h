@@ -16,6 +16,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+// INTERNAL INCLUDES
 #include <dali/internal/update/common/uniform-map.h>
 #include <dali/public-api/common/dali-vector.h>
 
@@ -25,9 +27,6 @@ namespace Internal
 {
 namespace SceneGraph
 {
-class UniformMap;
-class UniformPropertyMapping;
-
 /**
  * Class to collect uniform mappings together into a new map.
  * Distinct from UniformMap, as it doesn't need the observation/lifecycle
@@ -50,28 +49,11 @@ struct CollectedUniformMap
   ~CollectedUniformMap() = default;
 
   /**
-   * @brief Add mappings from a UniformMap.
-   * @param[in] uniformMap to copy
+   * @brief Rebuilds the mappings in UniformMap::ConstStringComparator order.
+   * @param[in] rendererMap Renderer mappings, which take precedence over shader mappings.
+   * @param[in] shaderMap Shader mappings, or nullptr if the renderer has no shader.
    */
-  void AddMappings(const UniformMap& uniformMap);
-
-  /**
-   * Clear the mappings
-   */
-  inline void Clear()
-  {
-    mUniformMap.Clear();
-    UpdateChangeCounter();
-  }
-
-  /**
-   * Reserve space for mappings
-   * @param[in] size The number of mappings to reserve
-   */
-  inline void Reserve(UniformMap::SizeType size)
-  {
-    mUniformMap.Reserve(size);
-  }
+  void Collect(const UniformMap& rendererMap, const UniformMap* shaderMap);
 
   /**
    * @return the count of the number of mappings
@@ -82,22 +64,15 @@ struct CollectedUniformMap
   }
 
   /**
-   * @brief Update the change counter if the map changes.
-   */
-  void UpdateChangeCounter()
-  {
-    ++mChangeCounter;
-  }
-
-  /**
-   * Return the currently calculated hash.
+   * @brief Gets the revision of the collected mappings.
+   * @return The change counter incremented by each collection.
    */
   inline UniformMap::SizeType GetChangeCounter() const
   {
     return mChangeCounter;
   }
 
-  Dali::Vector<UniformPropertyMapping> mUniformMap;        ///< The mappings
+  Dali::Vector<UniformPropertyMapping> mUniformMap;        ///< Unique mappings sorted by UniformMap::ConstStringComparator.
   UniformMap::SizeType                 mChangeCounter{0u}; ///< The change counter
 };
 

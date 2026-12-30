@@ -20,6 +20,7 @@
 // EXTERNAL INCLUDES
 #include <dali/devel-api/actors/actor-devel.h>
 #include <dali/devel-api/actors/actor-enumerations-devel.h>
+#include <dali/devel-api/common/hash.h>
 #include <dali/devel-api/object/property-map-devel.h>
 #include <dali/devel-api/rendering/renderer-devel.h>
 #include <dali/devel-api/signals/render-callback.h>
@@ -6209,5 +6210,127 @@ int utcDaliRendererPartialUpdateUpdateAreaExtents(void)
   DirtyRectChecker(damagedRects, {clippingRect}, true, TEST_LOCATION);
   application.RenderWithPartialUpdate(damagedRects, clippingRect);
 
+  END_TEST;
+}
+
+int UtcDaliRendererUniformMapMergePrecedence(void)
+{
+  TestApplication application;
+  Shader          shader   = Shader::New("VertexSource", "FragmentSource");
+  Geometry        geometry = CreateQuadGeometry();
+  Renderer        renderer = Renderer::New(geometry, shader);
+  Actor           actor    = Actor::New();
+  actor.AddRenderer(renderer);
+  actor.SetProperty(Actor::Property::SIZE, Vector2(100.0f, 100.0f));
+  application.GetScene().Add(actor);
+  auto& gl = application.GetGlAbstraction();
+
+  // Start with a shader-only map, then rebuild it with interleaved names and overrides.
+  shader.RegisterProperty("uUniform3", Color::BLUE);
+  shader.RegisterProperty("uUniform1", Color::BLUE);
+  shader.RegisterProperty("uFadeColor", Color::BLUE);
+  shader.RegisterProperty("uUniform2", Color::BLUE);
+  application.SendNotification();
+  application.Render(0);
+
+  Vector4 value;
+  DALI_TEST_CHECK(gl.GetUniformValue<Vector4>("uUniform2", value));
+  DALI_TEST_EQUALS(value, Color::BLUE, TEST_LOCATION);
+
+  renderer.RegisterProperty("uUniform2", Color::RED);
+  renderer.RegisterProperty("uFadeProgress", 0.75f);
+  renderer.RegisterProperty("uFadeColor", Color::RED);
+  actor.RegisterProperty("uFadeColor", Color::GREEN);
+  actor.RegisterProperty("uUniform3", Color::GREEN);
+  const Vector3 nodeValue(1.0f, 2.0f, 3.0f);
+  actor.RegisterProperty("uCustom3", nodeValue);
+  application.SendNotification();
+  application.Render(0);
+
+  // Unique names from all three maps survive. For duplicates, node > renderer > shader.
+  DALI_TEST_CHECK(gl.GetUniformValue<Vector4>("uUniform1", value));
+  DALI_TEST_EQUALS(value, Color::BLUE, TEST_LOCATION);
+  DALI_TEST_CHECK(gl.GetUniformValue<Vector4>("uUniform2", value));
+  DALI_TEST_EQUALS(value, Color::RED, TEST_LOCATION);
+  DALI_TEST_CHECK(gl.GetUniformValue<Vector4>("uUniform3", value));
+  DALI_TEST_EQUALS(value, Color::GREEN, TEST_LOCATION);
+  DALI_TEST_CHECK(gl.GetUniformValue<Vector4>("uFadeColor", value));
+  DALI_TEST_EQUALS(value, Color::GREEN, TEST_LOCATION);
+  float progress = 0.0f;
+  DALI_TEST_CHECK(gl.GetUniformValue<float>("uFadeProgress", progress));
+  DALI_TEST_EQUALS(progress, 0.75f, TEST_LOCATION);
+  Vector3 custom;
+  DALI_TEST_CHECK(gl.GetUniformValue<Vector3>("uCustom3", custom));
+  DALI_TEST_EQUALS(custom, nodeValue, TEST_LOCATION);
+
+  END_TEST;
+}
+
+int UtcDaliRendererUniformReflectionHashCollision(void)
+{
+  TestApplication application;
+  DALI_TEST_CHECK(CalculateHash(std::string_view("uAb")) == CalculateHash(std::string_view("uBA")));
+  std::vector<UniformData> customUniforms{{"uAb", Property::VECTOR4}, {"uBA", Property::VECTOR4}};
+  application.GetGraphicsController().AddCustomUniforms(customUniforms);
+
+  Shader   shader   = Shader::New("VertexSource", "FragmentSource");
+  Geometry geometry = CreateQuadGeometry();
+  Renderer renderer = Renderer::New(geometry, shader);
+  renderer.RegisterProperty("uAb", Color::RED);
+  renderer.RegisterProperty("uBA", Color::BLUE);
+  Actor actor = Actor::New();
+  actor.AddRenderer(renderer);
+  actor.SetProperty(Actor::Property::SIZE, Vector2(100.0f, 100.0f));
+  application.GetScene().Add(actor);
+  application.SendNotification();
+  application.Render(0);
+
+  auto&   gl = application.GetGlAbstraction();
+  Vector4 value;
+  DALI_TEST_CHECK(gl.GetUniformValue<Vector4>("uAb", value));
+  DALI_TEST_EQUALS(value, Color::RED, TEST_LOCATION);
+  DALI_TEST_CHECK(gl.GetUniformValue<Vector4>("uBA", value));
+  DALI_TEST_EQUALS(value, Color::BLUE, TEST_LOCATION);
+  END_TEST;
+}
+
+int UtcDaliRendererResolvedUniformCache(void)
+{
+  TestApplication application;
+  auto&           graphics = application.GetGraphicsController();
+  application.GetGlAbstraction().SetUniformBufferOffsetAlignment(512u);
+  graphics.AddCustomUniformBlock(TestGraphicsReflection::TestUniformBlockInfo{
+    "Weights", 0, 0, 48u, {{"uWeight", Graphics::UniformClass::UNIFORM, 0, 0, {16u}, {1u}, 2u, Property::Type::FLOAT, 16u, 0u}}});
+
+  Shader   shader   = Shader::New("VertexSource", "FragmentSource");
+  Geometry geometry = CreateQuadGeometry();
+  Renderer renderer = Renderer::New(geometry, shader);
+  Actor    actor    = Actor::New();
+  actor.AddRenderer(renderer);
+  actor.SetProperty(Actor::Property::SIZE, Vector2(100.0f, 100.0f));
+  application.GetScene().Add(actor);
+
+  // Neither mapping should produce a write, even on subsequent frames.
+  renderer.RegisterProperty("uMissing", 1.0f);
+  renderer.RegisterProperty("uWeight[-1]", 9.0f);
+  application.SendNotification();
+  application.Render(0);
+  application.SendNotification();
+  application.Render(0);
+  const auto& binding = graphics.mLastUniformBinding;
+  DALI_TEST_CHECK(binding.buffer && binding.buffer->memory.size() >= binding.offset + 48u);
+  DALI_TEST_EQUALS(*reinterpret_cast<const float*>(binding.buffer->memory.data() + binding.offset), 0.0f, TEST_LOCATION);
+
+  // A mapping change must rebuild an empty cache. Later frames read the live property.
+  auto index = renderer.RegisterProperty("uWeight[1]", 3.0f);
+  application.SendNotification();
+  application.Render(0);
+  DALI_TEST_CHECK(binding.buffer && binding.buffer->memory.size() >= binding.offset + 48u);
+  DALI_TEST_EQUALS(*reinterpret_cast<const float*>(binding.buffer->memory.data() + binding.offset + 32u), 3.0f, TEST_LOCATION);
+  renderer.SetProperty(index, 7.0f);
+  application.SendNotification();
+  application.Render(0);
+  DALI_TEST_CHECK(binding.buffer && binding.buffer->memory.size() >= binding.offset + 48u);
+  DALI_TEST_EQUALS(*reinterpret_cast<const float*>(binding.buffer->memory.data() + binding.offset + 32u), 7.0f, TEST_LOCATION);
   END_TEST;
 }

@@ -529,7 +529,7 @@ Program* Renderer::PrepareProgram(const SceneGraph::RenderInstruction& instructi
             mSharedUboCache.reset(new SharedUniformBlockCache());
           }
           mSharedUboCache->RegisterSharedUniformBlock(instruction.mRenderPassTag, i, program, sharedUniformBlock);
-          mSharedUniformBufferViewContainer->RegisterSharedUniformBlockAndPrograms(*program, *(iter->second), programRequirements.blockSize[i], programRequirements.blockSizeAligned[i]);
+          mSharedUniformBufferViewContainer->RegisterSharedUniformBlockAndPrograms(*program, *sharedUniformBlock, i);
         }
       }
     }
@@ -808,9 +808,9 @@ std::size_t Renderer::BuildUniformIndexMap(const SceneGraph::NodeDataProvider& n
   {
     renderItemMapIndex = iter->index;
 
+    // An empty cache is valid when the program uses none of the mapped properties.
     updateMaps = (nodeChangeCounter != iter->nodeChangeCounter) ||
-                 (renderItemMapChangeCounter != iter->renderItemMapChangeCounter) ||
-                 (mUniformIndexMaps[renderItemMapIndex].size() == 0);
+                 (renderItemMapChangeCounter != iter->renderItemMapChangeCounter);
 
     iter->nodeChangeCounter          = nodeChangeCounter;
     iter->renderItemMapChangeCounter = renderItemMapChangeCounter;
@@ -821,56 +821,55 @@ std::size_t Renderer::BuildUniformIndexMap(const SceneGraph::NodeDataProvider& n
     // Reset shader pointer
     mShaderChanged = false;
 
-    const uint32_t mapCount     = uniformMap.Count();
-    const uint32_t mapNodeCount = uniformMapNode.Count();
+    auto& mappings = mUniformIndexMaps[renderItemMapIndex];
+    mappings.clear();
+    mappings.reserve(uniformMap.Count() + uniformMapNode.Count());
 
-    mUniformIndexMaps[renderItemMapIndex].clear(); // Clear contents, but keep memory if we don't change size
-    mUniformIndexMaps[renderItemMapIndex].resize(mapCount + mapNodeCount);
-
-    // Copy uniform map into mUniformIndexMap
-    uint32_t mapIndex = 0;
-    for(; mapIndex < mapCount; ++mapIndex)
+    /**
+     * @brief Resolve only the winning mapping and cache valid writes.
+     * @param[in] mapping The mapping with the highest precedence for this name.
+     */
+    auto AppendMapping = [&mappings, &program](const SceneGraph::UniformPropertyMapping& mapping)
     {
-      mUniformIndexMaps[renderItemMapIndex][mapIndex].propertyValue          = uniformMap.mUniformMap[mapIndex].propertyPtr;
-      mUniformIndexMaps[renderItemMapIndex][mapIndex].uniformName            = uniformMap.mUniformMap[mapIndex].uniformName;
-      mUniformIndexMaps[renderItemMapIndex][mapIndex].uniformNameHash        = uniformMap.mUniformMap[mapIndex].uniformNameHash;
-      mUniformIndexMaps[renderItemMapIndex][mapIndex].uniformNameHashNoArray = uniformMap.mUniformMap[mapIndex].uniformNameHashNoArray;
-      mUniformIndexMaps[renderItemMapIndex][mapIndex].arrayIndex             = uniformMap.mUniformMap[mapIndex].arrayIndex;
-    }
-
-    if(mapNodeCount > 0u)
-    {
-      const auto& nodeMapContainer = uniformMapNode.GetUniformMapContainer();
-
-      for(const auto& nodeUniformMap : nodeMapContainer)
+      Graphics::UniformInfo info{};
+      if(!program.GetUniform(mapping.uniformName.GetStringView(), mapping.uniformNameHash, mapping.uniformNameHashNoArray, info))
       {
-        const auto& uniformName      = nodeUniformMap.first;
-        const auto& propertyMappings = nodeUniformMap.second;
+        return;
+      }
 
-        bool found(false);
-        for(uint32_t i = 0; i < mapCount; ++i)
-        {
-          if(mUniformIndexMaps[renderItemMapIndex][i].uniformName == uniformName)
-          {
-            mUniformIndexMaps[renderItemMapIndex][i].propertyValue = propertyMappings.propertyPtr;
-            found                                                  = true;
-            break;
-          }
-        }
+      const auto&     requirements = program.GetUniformBlocksMemoryRequirements();
+      ResolvedUniform uniform;
+      if(info.bufferIndex < requirements.blockCount && uniform.Resolve(*mapping.propertyPtr, info, mapping.arrayIndex, requirements.blockSize[info.bufferIndex]))
+      {
+        mappings.push_back({uniform, info.bufferIndex});
+      }
+    };
 
-        if(!found)
+    // Both inputs use the same name order. A node mapping replaces an equal collected name.
+    auto       collected = uniformMap.mUniformMap.Begin();
+    const auto end       = uniformMap.mUniformMap.End();
+    if(nodePtr)
+    {
+      const SceneGraph::UniformMap::ConstStringComparator compare;
+      for(const auto& nodeMapping : uniformMapNode.GetUniformMapContainer())
+      {
+        while(collected != end && compare(collected->uniformName, nodeMapping.first))
         {
-          mUniformIndexMaps[renderItemMapIndex][mapIndex].propertyValue          = propertyMappings.propertyPtr;
-          mUniformIndexMaps[renderItemMapIndex][mapIndex].uniformName            = uniformName;
-          mUniformIndexMaps[renderItemMapIndex][mapIndex].uniformNameHash        = propertyMappings.uniformNameHash;
-          mUniformIndexMaps[renderItemMapIndex][mapIndex].uniformNameHashNoArray = propertyMappings.uniformNameHashNoArray;
-          mUniformIndexMaps[renderItemMapIndex][mapIndex].arrayIndex             = propertyMappings.arrayIndex;
-          ++mapIndex;
+          AppendMapping(*collected);
+          ++collected;
         }
+        if(collected != end && collected->uniformName == nodeMapping.first)
+        {
+          ++collected;
+        }
+        AppendMapping(nodeMapping.second);
       }
     }
 
-    mUniformIndexMaps[renderItemMapIndex].resize(mapIndex);
+    for(; collected != end; ++collected)
+    {
+      AppendMapping(*collected);
+    }
   }
   return renderItemMapIndex;
 }
@@ -934,7 +933,7 @@ void Renderer::WriteUniformBuffer(
           // If this block IS shared, Get uboView from SharedUniformBufferViewContainer,
           // which all uniform values are written already.
           // Write GPU buffer and offset to unfirom buffer bindings.
-          auto sharedUniformBufferViewPtr = mSharedUniformBufferViewContainer->GetSharedUniformBlockBufferView(*program, *sharedUniformBlock);
+          auto sharedUniformBufferViewPtr = mSharedUniformBufferViewContainer->GetSharedUniformBlockBufferView(*program, *sharedUniformBlock, i);
 
           DALI_ASSERT_ALWAYS(sharedUniformBufferViewPtr && "SharedUniformBufferView not exist!");
 
@@ -1003,7 +1002,7 @@ void Renderer::WriteUniformBuffer(
 
     // Write uniforms from the uniform map
     // Uniforms for the Shared UniformBlock should not be in this map. If they are, they should be ignored.
-    FillUniformBuffer(*program, instruction, uboViews, nodeIndex);
+    FillUniformBuffer(uboViews, nodeIndex);
 
     // Write uSize in the end, as it shouldn't be overridable by dynamic properties.
     WriteDefaultUniformV2(program->GetDefaultUniform(Program::DefaultUniformIndex::SIZE), uboViews, size);
@@ -1070,85 +1069,15 @@ void Renderer::WriteUniform(Render::UniformBufferView& ubo, const Graphics::Unif
   ubo.Write(data, size, uniformInfo.offset);
 }
 
-void Renderer::FillUniformBuffer(Program&                             program,
-                                 const SceneGraph::RenderInstruction& instruction,
-                                 const Render::UboViewContainer&      uboViews,
-                                 std::size_t                          nodeIndex)
+void Renderer::FillUniformBuffer(const Render::UboViewContainer& uboViews, std::size_t nodeIndex)
 {
-  for(auto& iter : mUniformIndexMaps[nodeIndex])
+  for(const auto& mapping : mUniformIndexMaps[nodeIndex])
   {
-    auto& uniform = iter;
-
-    switch(uniform.state)
+    // A shared block owns its writes and has no renderer-local view.
+    if(auto* ubo = uboViews[mapping.uniformBlockIndex])
     {
-      case UniformIndexMap::State::INITIALIZE_REQUIRED:
-      {
-        auto uniformInfo  = Graphics::UniformInfo{};
-        auto uniformFound = program.GetUniform(uniform.uniformName.GetStringView(),
-                                               uniform.uniformNameHash,
-                                               uniform.uniformNameHashNoArray,
-                                               uniformInfo);
-
-        if(!uniformFound)
-        {
-          uniform.state = UniformIndexMap::State::NOT_USED;
-          continue;
-        }
-
-        uniform.uniformOffset     = uniformInfo.offset;
-        uniform.uniformBlockIndex = uniformInfo.bufferIndex;
-
-        const auto typeSize        = iter.propertyValue->GetValueSize();
-        uniform.arrayElementStride = static_cast<uint32_t>(uniformInfo.elementCount > 0 ? (uniformInfo.elementStride ? uniformInfo.elementStride : typeSize) : typeSize);
-        uniform.matrixStride       = uniformInfo.matrixStride;
-
-        uniform.state = UniformIndexMap::State::INITIALIZED;
-        DALI_FALLTHROUGH;
-      }
-      case UniformIndexMap::State::INITIALIZED:
-      {
-        auto* ubo = uboViews[uniform.uniformBlockIndex];
-        if(ubo == nullptr) // Uniform belongs to shared UniformBlock, can't overwrite
-        {
-          continue;
-        }
-        WriteDynUniform(iter.propertyValue, uniform, *ubo);
-        break;
-      }
-      default:
-      {
-        break;
-      }
+      mapping.uniform.Write(*ubo);
     }
-  }
-}
-
-void Renderer::WriteDynUniform(
-  const PropertyInputImpl*   propertyValue,
-  UniformIndexMap&           uniform,
-  Render::UniformBufferView& ubo)
-{
-  const auto dest = uniform.uniformOffset + uniform.arrayElementStride * uniform.arrayIndex;
-
-  const auto valueAddress = propertyValue->GetValueAddress();
-
-  if((propertyValue->GetType() == Property::MATRIX3 || propertyValue->GetType() == Property::VECTOR4) &&
-     uniform.matrixStride != uint32_t(-1) &&
-     uniform.matrixStride > 0)
-  {
-    // If the property is Vector4 type and matrixStride is valid integer, then we should treat it as mat2 type uniforms.
-    const uint32_t matrixRow = (propertyValue->GetType() == Property::MATRIX3) ? 3 : 2;
-    for(uint32_t i = 0; i < matrixRow; ++i)
-    {
-      ubo.Write(reinterpret_cast<const float*>(valueAddress) + i * matrixRow,
-                sizeof(float) * matrixRow,
-                dest + (i * uniform.matrixStride));
-    }
-  }
-  else
-  {
-    const auto typeSize = propertyValue->GetValueSize();
-    ubo.Write(valueAddress, static_cast<uint32_t>(typeSize), dest);
   }
 }
 

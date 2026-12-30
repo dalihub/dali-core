@@ -17,11 +17,13 @@
 // CLASS HEADER
 #include <dali/internal/render/renderers/render-uniform-block.h>
 
-// EXTERNAL HEADER
-#include <dali/devel-api/common/hash.h>
-#include <dali/integration-api/debug.h>
+// EXTERNAL INCLUDES
+#include <algorithm>
+#include <utility>
 
-// INTERNAL HEADER
+// INTERNAL INCLUDES
+#include <dali/integration-api/debug.h>
+#include <dali/internal/common/hash-utils.h>
 #include <dali/internal/render/renderers/uniform-buffer-view.h>
 #include <dali/internal/render/shaders/program.h>
 
@@ -35,25 +37,9 @@ UniformBlock::~UniformBlock()
 
 void UniformBlock::WriteUniforms(ProgramIndex programIndex, Render::UniformBufferView& ubo)
 {
-  for(auto& uniform : mUniformIndexMaps[programIndex])
+  for(const auto& uniform : mUniformIndexMaps[programIndex])
   {
-    switch(uniform.state)
-    {
-      case UniformIndexMap::State::INITIALIZED:
-      {
-        WriteDynUniform(uniform.propertyValue, uniform, ubo);
-        break;
-      }
-      case UniformIndexMap::State::INITIALIZE_REQUIRED:
-      {
-        DALI_ASSERT_DEBUG(false && "UniformIndexMap should be initialize at GetProgramIndex()!");
-        DALI_FALLTHROUGH;
-      }
-      default:
-      {
-        break;
-      }
-    }
+    uniform.Write(ubo);
   }
 }
 
@@ -84,11 +70,13 @@ void UniformBlock::ProgramDestroyed(const Program* program)
 
     mProgramToUniformIndexMap.clear();
     mProgramToUniformIndexMap.rehash(0u);
+    mLayoutIndices.clear();
+    mLayoutIndices.rehash(0u);
     mUniformIndexMaps.clear();
   }
 }
 
-UniformBlock::ProgramIndex UniformBlock::GetProgramIndex(const Program& program)
+UniformBlock::ProgramIndex UniformBlock::GetProgramIndex(const Program& program, uint32_t blockIndex)
 {
   auto it = mProgramToUniformIndexMap.find(&program);
   if(it != mProgramToUniformIndexMap.end())
@@ -98,115 +86,86 @@ UniformBlock::ProgramIndex UniformBlock::GetProgramIndex(const Program& program)
 
   ProgramIndex programIndex = static_cast<ProgramIndex>(mUniformIndexMaps.size());
   const auto&  requirements = program.GetUniformBlocksMemoryRequirements();
-  uint32_t     blockIndex   = requirements.blockCount;
-  for(uint32_t index = 1u; index < requirements.blockCount; ++index)
-  {
-    if(requirements.sharedBlockNameHash[index] == mNameHash)
-    {
-      blockIndex = index;
-      break;
-    }
-  }
+  DALI_ASSERT_DEBUG(blockIndex < requirements.blockCount && requirements.sharedBlockNameHash[blockIndex] == mNameHash);
 
-  // Create index map for program from uniform map
   UniformIndexMappings currentUniformIndexMap;
-
-  const auto mapCount = static_cast<uint32_t>(GetUniformMap().Count());
-  if(mapCount > 0u)
+  const auto&          uniformMap = GetUniformMap();
+  if(uniformMap.Count() > 0u)
   {
-    auto& uniformMapContainer = GetUniformMap().GetUniformMapContainer();
-    currentUniformIndexMap.resize(mapCount);
-
-    // Copy uniform map into uniformIndexMap
-    uint32_t mapIndex = 0;
-    for(const auto& uniformMap : uniformMapContainer)
+    currentUniformIndexMap.reserve(uniformMap.Count());
+    for(const auto& entry : uniformMap.GetUniformMapContainer())
     {
-      const auto& uniformName      = uniformMap.first;
-      const auto& propertyMappings = uniformMap.second;
-
-      currentUniformIndexMap[mapIndex].propertyValue          = propertyMappings.propertyPtr;
-      currentUniformIndexMap[mapIndex].uniformName            = uniformName;
-      currentUniformIndexMap[mapIndex].uniformNameHash        = propertyMappings.uniformNameHash;
-      currentUniformIndexMap[mapIndex].uniformNameHashNoArray = propertyMappings.uniformNameHashNoArray;
-      currentUniformIndexMap[mapIndex].arrayIndex             = propertyMappings.arrayIndex;
-      ++mapIndex;
-    }
-
-    // Initialize uniforms by current program.
-    for(auto& uniform : currentUniformIndexMap)
-    {
-      DALI_ASSERT_ALWAYS(uniform.state == UniformIndexMap::State::INITIALIZE_REQUIRED && "Something wrong!");
-
-      auto uniformInfo  = Graphics::UniformInfo{};
-      auto uniformFound = program.GetUniformInBlock(uniform.uniformName.GetStringView(),
-                                                    uniform.uniformNameHash,
-                                                    uniform.uniformNameHashNoArray,
-                                                    blockIndex,
-                                                    uniformInfo);
-
-      if(!uniformFound || uniform.arrayIndex < 0 || (uniformInfo.elementCount == 0u && uniform.arrayIndex > 0))
+      const auto&           mapping = entry.second;
+      Graphics::UniformInfo info{};
+      if(!program.GetUniformInBlock(entry.first.GetStringView(), mapping.uniformNameHash, mapping.uniformNameHashNoArray, blockIndex, info))
       {
-        uniform.state = UniformIndexMap::State::NOT_USED;
         continue;
       }
 
-      uniform.uniformOffset = uniformInfo.offset;
-
-      const auto typeSize        = uniform.propertyValue->GetValueSize();
-      uniform.arrayElementStride = static_cast<uint32_t>(uniformInfo.elementCount > 0 ? (uniformInfo.elementStride ? uniformInfo.elementStride : typeSize) : typeSize);
-      uniform.matrixStride       = uniformInfo.matrixStride;
-
-      const uint64_t offset = static_cast<uint64_t>(uniform.uniformOffset) +
-                              static_cast<uint64_t>(uniform.arrayElementStride) * static_cast<uint32_t>(uniform.arrayIndex);
-      uint64_t valueEnd = offset + typeSize;
-      if((uniform.propertyValue->GetType() == Property::MATRIX3 || uniform.propertyValue->GetType() == Property::VECTOR4) && uniform.matrixStride > 0u && uniform.matrixStride != uint32_t(-1))
+      ResolvedUniform uniform;
+      if(uniform.Resolve(*mapping.propertyPtr, info, mapping.arrayIndex, requirements.blockSize[blockIndex]))
       {
-        const uint32_t rowSize = uniform.propertyValue->GetType() == Property::MATRIX3 ? 3u : 2u;
-        valueEnd               = offset + static_cast<uint64_t>(rowSize - 1u) * uniform.matrixStride + sizeof(float) * rowSize;
+        currentUniformIndexMap.push_back(uniform);
       }
-      if(blockIndex >= requirements.blockCount || valueEnd > requirements.blockSize[blockIndex])
-      {
-        uniform.state = UniformIndexMap::State::NOT_USED;
-        continue;
-      }
-
-      uniform.state = UniformIndexMap::State::INITIALIZED;
     }
   }
 
-  for(ProgramIndex cachedUniformIndexMap = 0; cachedUniformIndexMap < mUniformIndexMaps.size(); ++cachedUniformIndexMap)
+  // Different programs can select different properties at the same byte offset.
+  const auto MatchesLayout = [&](ProgramIndex index)
   {
-    // DevNote : Cache miss will be happened very rarely. Most of case, mUniformIndexMaps.size() is 1.
-    //           Also, the number of uniform is small enough usually.
-    //           So, full-search test is okay
-
-    bool found = true;
-    DALI_ASSERT_ALWAYS(mapCount == mUniformIndexMaps[cachedUniformIndexMap].size());
-    for(uint32_t i = 0; i < mapCount; ++i)
+    const auto& cached = mUniformIndexMaps[index];
+    return std::equal(currentUniformIndexMap.begin(), currentUniformIndexMap.end(), cached.begin(), cached.end(), [](const auto& lhs, const auto& rhs)
     {
-      const auto& lhs = currentUniformIndexMap[i];
-      const auto& rhs = mUniformIndexMaps[cachedUniformIndexMap][i];
+      return lhs.propertyValue == rhs.propertyValue &&
+             lhs.offset == rhs.offset &&
+             lhs.matrixStride == rhs.matrixStride;
+    });
+  };
 
-      if(!((lhs.uniformOffset == rhs.uniformOffset) &&
-           (lhs.arrayElementStride == rhs.arrayElementStride) &&
-           (lhs.matrixStride == rhs.matrixStride) &&
-           (lhs.state == rhs.state)))
+  // Most blocks have only one layout. Build the index only when a second distinct layout appears.
+  // DevNote : Most of cases will be mUniformIndexMaps.size() == 1u. So we check it first to avoid hashing.
+  if(mUniformIndexMaps.size() == 1u && MatchesLayout(0u))
+  {
+    programIndex = 0u;
+  }
+  else if(!mUniformIndexMaps.empty())
+  {
+    const auto LayoutHash = [](const UniformIndexMappings& mappings)
+    {
+      Hash hash = HashUtils::INITIAL_HASH_VALUE;
+      for(const auto& uniform : mappings)
       {
-        found = false;
+        HashUtils::HashRawValue(uniform.propertyValue, hash);
+        HashUtils::HashRawValue(uniform.offset, hash);
+        HashUtils::HashRawValue(uniform.matrixStride, hash);
+      }
+      return hash;
+    };
+
+    if(mUniformIndexMaps.size() == 1u)
+    {
+      // The first layout was cached without hashing it.
+      mLayoutIndices[LayoutHash(mUniformIndexMaps.front())].push_back(0u);
+    }
+
+    auto& candidates = mLayoutIndices[LayoutHash(currentUniformIndexMap)];
+    for(ProgramIndex candidate : candidates)
+    {
+      if(MatchesLayout(candidate))
+      {
+        programIndex = candidate;
         break;
       }
     }
-    if(found)
+    if(programIndex == mUniformIndexMaps.size())
     {
-      programIndex = cachedUniformIndexMap;
-      break;
+      candidates.push_back(programIndex);
     }
   }
 
   if(programIndex == mUniformIndexMaps.size())
   {
-    // Create first index map from uniform map
-    mUniformIndexMaps.emplace_back(currentUniformIndexMap);
+    mUniformIndexMaps.emplace_back(std::move(currentUniformIndexMap));
   }
 
   // Add observer to ensure cached index map cleared.
@@ -217,35 +176,6 @@ UniformBlock::ProgramIndex UniformBlock::GetProgramIndex(const Program& program)
   mProgramToUniformIndexMap.emplace(&program, programIndex);
 
   return programIndex;
-}
-
-void UniformBlock::WriteDynUniform(
-  const PropertyInputImpl* propertyValue,
-  UniformIndexMap&         uniform,
-  UniformBufferView&       ubo)
-{
-  const auto dest = uniform.uniformOffset + uniform.arrayElementStride * uniform.arrayIndex;
-
-  const auto valueAddress = propertyValue->GetValueAddress();
-
-  if((propertyValue->GetType() == Property::MATRIX3 || propertyValue->GetType() == Property::VECTOR4) &&
-     uniform.matrixStride != uint32_t(-1) &&
-     uniform.matrixStride > 0)
-  {
-    // If the property is Vector4 type and matrixStride is valid integer, then we should treat it as mat2 type uniforms.
-    const uint32_t matrixRow = (propertyValue->GetType() == Property::MATRIX3) ? 3 : 2;
-    for(uint32_t i = 0; i < matrixRow; ++i)
-    {
-      ubo.Write(reinterpret_cast<const float*>(valueAddress) + i * matrixRow,
-                sizeof(float) * matrixRow,
-                dest + (i * uniform.matrixStride));
-    }
-  }
-  else
-  {
-    const auto typeSize = propertyValue->GetValueSize();
-    ubo.Write(valueAddress, static_cast<uint32_t>(typeSize), dest);
-  }
 }
 
 } //namespace DALI_NAMESPACE::Internal::Render

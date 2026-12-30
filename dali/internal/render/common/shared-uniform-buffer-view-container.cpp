@@ -107,9 +107,12 @@ SharedUniformBufferViewContainer::SharedUniformBufferViewContainer()
 
 SharedUniformBufferViewContainer::~SharedUniformBufferViewContainer() = default;
 
-bool SharedUniformBufferViewContainer::RegisterSharedUniformBlockAndPrograms(const Program& program, Render::UniformBlock& sharedUniformBlock, uint32_t blockSize, uint32_t blockSizeAligned)
+bool SharedUniformBufferViewContainer::RegisterSharedUniformBlockAndPrograms(const Program& program, Render::UniformBlock& sharedUniformBlock, uint32_t blockIndex)
 {
-  Render::UniformBlock::ProgramIndex programIndex = sharedUniformBlock.GetProgramIndex(program);
+  const auto  programIndex     = sharedUniformBlock.GetProgramIndex(program, blockIndex);
+  const auto& requirements     = program.GetUniformBlocksMemoryRequirements();
+  const auto  blockSize        = requirements.blockSize[blockIndex];
+  const auto  blockSizeAligned = requirements.blockSizeAligned[blockIndex];
 
   auto ret = mImpl->mSharedUniformBlockBufferViews.insert({Impl::ProgramUniformBlockPair(programIndex, &sharedUniformBlock, blockSize, blockSizeAligned), nullptr});
 
@@ -174,21 +177,12 @@ void SharedUniformBufferViewContainer::Initialize(Render::UniformBufferManager& 
   DALI_LOG_INFO(gLogFilter, Debug::Verbose, "Registered : %zu, SharedUniformBufferView count : %u, total block size:%u %u\n", mImpl->mSharedUniformBlockBufferViews.size(), totalUniformBufferViewCount, totalSize, mImpl->mTotalAlignedBlockSize);
 }
 
-Render::UniformBufferView* SharedUniformBufferViewContainer::GetSharedUniformBlockBufferView(const Program& program, Render::UniformBlock& sharedUniformBlock) const
+Render::UniformBufferView* SharedUniformBufferViewContainer::GetSharedUniformBlockBufferView(const Program& program, Render::UniformBlock& sharedUniformBlock, uint32_t blockIndex) const
 {
-  Render::UniformBlock::ProgramIndex programIndex     = sharedUniformBlock.GetProgramIndex(program);
-  const auto&                        requirements     = program.GetUniformBlocksMemoryRequirements();
-  uint32_t                           blockSize        = 0u;
-  uint32_t                           blockSizeAligned = 0u;
-  for(uint32_t index = 1u; index < requirements.blockCount; ++index)
-  {
-    if(requirements.sharedBlockNameHash[index] == sharedUniformBlock.GetHash())
-    {
-      blockSize        = requirements.blockSize[index];
-      blockSizeAligned = requirements.blockSizeAligned[index];
-      break;
-    }
-  }
+  const auto  programIndex     = sharedUniformBlock.GetProgramIndex(program, blockIndex);
+  const auto& requirements     = program.GetUniformBlocksMemoryRequirements();
+  const auto  blockSize        = requirements.blockSize[blockIndex];
+  const auto  blockSizeAligned = requirements.blockSizeAligned[blockIndex];
 
   if(mImpl->mLatestQueryIndex == programIndex && mImpl->mLatestQueryBlock == &sharedUniformBlock && mImpl->mLatestQuerySize == blockSize && mImpl->mLatestQueryAlignedSize == blockSizeAligned)
   {

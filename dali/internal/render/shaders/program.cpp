@@ -19,8 +19,8 @@
 #include <dali/internal/render/shaders/program.h>
 
 // EXTERNAL INCLUDES
+#include <algorithm>
 #include <cstring>
-#include <map>
 
 // INTERNAL INCLUDES
 #include <dali/devel-api/common/hash.h>
@@ -144,7 +144,7 @@ void Program::BuildRequirements(
       // If the name represents an element in an array of structs, it will contain an
       // index operator, but should be hashed in full.
       auto hashValue = CalculateHash(std::string_view(item.name.data(), item.name.size()));
-      mReflection.emplace_back(ReflectionUniformInfo{hashValue, false, item});
+      mReflection.emplace_back(ReflectionUniformInfo{hashValue, item});
 
       // update buffer index
       mReflection.back().uniformInfo.bufferIndex = i;
@@ -165,33 +165,14 @@ void Program::BuildRequirements(
   auto samplers = graphicsReflection.GetSamplers(); // Only holds first element of arrays without [].
   for(const auto& sampler : samplers)
   {
-    mReflection.emplace_back(ReflectionUniformInfo{CalculateHash(std::string_view(sampler.name.data(), sampler.name.size())), false, sampler});
+    mReflection.emplace_back(ReflectionUniformInfo{CalculateHash(std::string_view(sampler.name.data(), sampler.name.size())), sampler});
   }
 
-  // check for potential collisions
-  std::map<size_t, bool> hashTest;
-  bool                   hasCollisions(false);
-  for(auto&& item : mReflection)
+  // Preserve reflection order for unqualified names shared by multiple blocks.
+  std::stable_sort(mReflection.begin(), mReflection.end(), [](const ReflectionUniformInfo& lhs, const ReflectionUniformInfo& rhs)
   {
-    if(hashTest.find(item.hashValue) == hashTest.end())
-    {
-      hashTest[item.hashValue] = false;
-    }
-    else
-    {
-      hashTest[item.hashValue] = true;
-      hasCollisions            = true;
-    }
-  }
-
-  // update collision flag for further use
-  if(hasCollisions)
-  {
-    for(auto&& item : mReflection)
-    {
-      item.hasCollision = hashTest[item.hashValue];
-    }
-  }
+    return lhs.hashValue < rhs.hashValue;
+  });
 
   mUniformBlockMemoryRequirements.blockSize.resize(uniformBlockCount);
   mUniformBlockMemoryRequirements.blockSizeAligned.resize(uniformBlockCount);
@@ -287,30 +268,28 @@ bool Program::GetUniformInBlock(const std::string_view& name, Hash hashedName, H
     }
   }
 
-  for(const ReflectionUniformInfo& item : mReflection)
+  auto iter = std::lower_bound(mReflection.begin(), mReflection.end(), hash, [](const ReflectionUniformInfo& item, Hash value)
   {
-    if(item.hashValue == hash && (blockIndex == uint32_t(-1) || item.uniformInfo.bufferIndex == blockIndex))
+    return item.hashValue < value;
+  });
+  for(; iter != mReflection.end() && iter->hashValue == hash; ++iter)
+  {
+    const auto& uniform = iter->uniformInfo;
+    if((blockIndex != uint32_t(-1) && uniform.bufferIndex != blockIndex) || uniform.name != match)
     {
-      if(!item.hasCollision || item.uniformInfo.name == match)
-      {
-        out = item.uniformInfo;
-
-        // Array out of bounds
-        if(item.uniformInfo.elementCount > 0 && arrayIndex >= int(item.uniformInfo.elementCount))
-        {
-          DALI_LOG_ERROR("Uniform %s, array index out of bound [%d >= %d]!\n",
-                         item.uniformInfo.name.c_str(),
-                         int(arrayIndex),
-                         int(item.uniformInfo.elementCount));
-          return false;
-        }
-        return true;
-      }
-      else
-      {
-        return false;
-      }
+      continue;
     }
+
+    out = uniform;
+    if(uniform.elementCount > 0 && arrayIndex >= int(uniform.elementCount))
+    {
+      DALI_LOG_ERROR("Uniform %s, array index out of bound [%d >= %d]!\n",
+                     uniform.name.c_str(),
+                     int(arrayIndex),
+                     int(uniform.elementCount));
+      return false;
+    }
+    return true;
   }
   return false;
 }

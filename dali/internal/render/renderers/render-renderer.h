@@ -42,6 +42,7 @@
 #include <dali/internal/render/common/render-target-graphics-objects.h> ///< For RenderTargetGraphicsObjects::LifecycleObserver
 #include <dali/internal/render/data-providers/render-data-provider.h>
 #include <dali/internal/render/renderers/pipeline-cache.h>
+#include <dali/internal/render/renderers/resolved-uniform.h>
 #include <dali/internal/render/renderers/uniform-buffer-manager.h>
 #include <dali/internal/update/manager/render-instruction-processor.h>
 
@@ -628,8 +629,6 @@ public: // From SceneGraph::RenderTargetGraphicsObjects::LifecycleObserver
   void RenderTargetGraphicsObjectsDestroyed(const SceneGraph::RenderTargetGraphicsObjects* renderTargetGraphicsObjects) override;
 
 private:
-  struct UniformIndexMap;
-
   // Undefined
   Renderer(const Renderer&);
 
@@ -637,7 +636,8 @@ private:
   Renderer& operator=(const Renderer& rhs);
 
   /**
-   * Builds a uniform map based on the index of the cached location in the Program.
+   * @brief Builds the cached uniform mappings for a node and program.
+   * @note Node mappings take precedence over collected renderer and shader mappings.
    * @param[in] node The node using the renderer
    * @param[in] program The shader program on which to set the uniforms.
    *
@@ -696,27 +696,11 @@ private:
                           std::size_t                          nodeIndex);
 
   /**
-   * @brief Fill uniform buffer at index. Writes uniforms into given memory address
-   *
-   * @param[in] instruction The render instruction
-   * @param[in] uboViews Target uniform buffer object
-   * @param[in] nodeIndex Index of node/renderer pair in mUniformIndexMaps
+   * @brief Write resolved dynamic uniforms for a node and program.
+   * @param[in] uboViews Destination views indexed by uniform block.
+   * @param[in] nodeIndex Index of the cached mappings.
    */
-  void FillUniformBuffer(Program&                             program,
-                         const SceneGraph::RenderInstruction& instruction,
-                         const Render::UboViewContainer&      uboViews,
-                         std::size_t                          nodeIndex);
-
-  /**
-   * @brief Write dynamic (i.e. not default) uniform into the buffer
-   *
-   * @param[in] propertyValue The property value to write
-   * @param[in] uniform The map describing the uniform
-   * @param[in] ubo Target uniform buffer view
-   */
-  void WriteDynUniform(const PropertyInputImpl*   propertyValue,
-                       UniformIndexMap&           uniform,
-                       Render::UniformBufferView& ubo);
+  void FillUniformBuffer(const Render::UboViewContainer& uboViews, std::size_t nodeIndex);
 
   /**
    * @brief Clear the pipeline cache.
@@ -741,28 +725,10 @@ private:
   PipelineCachePtr             mPipeline{};
   PipelineLifecycleNotifierPtr mPipelineLifecycleNotifier{};
 
-  using Hash = std::size_t;
-
   struct UniformIndexMap
   {
-    enum class State : uint8_t
-    {
-      INITIALIZE_REQUIRED,
-      INITIALIZED,
-      NOT_USED,
-    };
-    ConstString              uniformName;            ///< The uniform name
-    const PropertyInputImpl* propertyValue{nullptr}; ///< The property value
-    Hash                     uniformNameHash{0u};
-    Hash                     uniformNameHashNoArray{0u};
-    int32_t                  arrayIndex{-1}; ///< The array index
-
-    uint32_t arrayElementStride{0u}; ///< The stride for element of an array (0 - tightly packed)
-    uint32_t matrixStride{0u};       ///< The stride for a matrix row
-
-    uint16_t uniformOffset{0u};
-    uint16_t uniformBlockIndex{0u};
-    State    state{State::INITIALIZE_REQUIRED};
+    ResolvedUniform uniform;
+    uint32_t        uniformBlockIndex;
   };
 
   StencilParameters mStencilParameters; ///< Struct containing all stencil related options
