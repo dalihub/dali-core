@@ -19,12 +19,10 @@
  */
 
 // EXTERNAL INCLUDES
-#include <functional>
 #include <memory>
-#include <unordered_set>
 
 // INTERNAL INCLUDES
-#include <dali/public-api/common/dali-namespace.h>
+#include <dali/integration-api/open-hash-set.h>
 
 namespace DALI_NAMESPACE::Internal
 {
@@ -33,13 +31,13 @@ namespace Detail
 /**
  * @brief Owns objects by unique key with unspecified iteration order.
  * @tparam Key Pointer or pool key identifying an object.
- * @tparam Hash Hash function for the key.
+ * @tparam Traits Encoding for the stored key.
  * @tparam Deleter Deletes the object identified by a key.
  */
-template<typename Key, typename Hash, typename Deleter>
+template<typename Key, typename Traits, typename Deleter>
 class OwnerUnorderedSetBase
 {
-  using Container = std::unordered_set<Key, Hash>;
+  using Container = Integration::OpenHashSet<Key, Traits>;
 
 public:
   using KeyType = Key;
@@ -61,7 +59,7 @@ public:
    */
   bool Empty() const
   {
-    return mItems.empty();
+    return mItems.Count() == 0u;
   }
 
   /**
@@ -70,7 +68,7 @@ public:
    */
   std::size_t Count() const
   {
-    return mItems.size();
+    return mItems.Count();
   }
 
   /**
@@ -98,7 +96,7 @@ public:
    */
   auto Find(Key key) const
   {
-    return mItems.find(key);
+    return mItems.Find(key);
   }
 
   /**
@@ -109,7 +107,7 @@ public:
   {
     if(key)
     {
-      mItems.insert(key);
+      mItems.Insert(key);
     }
   }
 
@@ -120,7 +118,7 @@ public:
    */
   Key Release(Key key)
   {
-    return mItems.erase(key) ? key : Key{};
+    return mItems.Erase(key) ? key : Key{};
   }
 
   /**
@@ -139,7 +137,7 @@ public:
   void Clear()
   {
     Container items;
-    mItems.swap(items);
+    mItems.Swap(items);
     for(auto key : items)
     {
       Deleter{}(key);
@@ -149,10 +147,7 @@ public:
   /** @brief Reclaims excess buckets after substantial removals. */
   void ShrinkToFitIfNeeded()
   {
-    if(DALI_UNLIKELY(mItems.size() * 4u < mItems.bucket_count()))
-    {
-      mItems.rehash(mItems.size());
-    }
+    mItems.ShrinkToFitIfNeeded();
   }
 
 private:
@@ -165,7 +160,7 @@ private:
  * @tparam ObjectType Type of the owned objects.
  */
 template<typename ObjectType>
-using OwnerUnorderedSet = Detail::OwnerUnorderedSetBase<ObjectType*, std::hash<ObjectType*>, std::default_delete<ObjectType>>;
+using OwnerUnorderedSet = Detail::OwnerUnorderedSetBase<ObjectType*, Integration::OpenHashSetTraits<ObjectType*>, std::default_delete<ObjectType>>;
 } // namespace DALI_NAMESPACE::Internal
 
 #endif // DALI_INTERNAL_OWNER_UNORDERED_SET_H

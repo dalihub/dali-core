@@ -182,3 +182,23 @@ int UtcDaliOwnerUnorderedSetOwnership(void)
   DALI_TEST_EQUALS(deleted, 3u, TEST_LOCATION);
   END_TEST;
 }
+
+int UtcDaliOwnerUnorderedKeySetSlotEncoding(void)
+{
+  using Traits = Internal::Detail::PoolKeyTraits<TestObject>;
+  static_assert(sizeof(Traits::Storage) == sizeof(uint32_t));
+#if defined(__LP64__) || defined(_WIN64)
+  DALI_TEST_EQUALS(Traits::Encode(Key{}), 0u, TEST_LOCATION);
+  DALI_TEST_EQUALS(Traits::Encode(Key(0u)), 0xffffffffu, TEST_LOCATION);
+  DALI_TEST_EQUALS(Traits::Encode(Key(1u)), 0xfffffffeu, TEST_LOCATION);
+  const Key blockKey(0x08000001u);
+  DALI_TEST_CHECK(Traits::Decode(Traits::Encode(blockKey)) == blockKey);
+#else
+  uint32_t   deleted = 0u;
+  TestObject object{deleted};
+  const Key  key(&object);
+  DALI_TEST_EQUALS(Traits::Encode(key), reinterpret_cast<std::uintptr_t>(&object), TEST_LOCATION);
+  DALI_TEST_CHECK(Traits::Decode(Traits::Encode(key)) == key);
+#endif
+  END_TEST;
+}
